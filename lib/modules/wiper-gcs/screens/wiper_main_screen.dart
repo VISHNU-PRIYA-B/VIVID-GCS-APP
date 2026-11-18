@@ -2557,6 +2557,164 @@ class TaskConfigScreen extends StatefulWidget {
 }
 
 class _TaskConfigScreenState extends State<TaskConfigScreen> {
+  //  edit building name,height,surface
+  Future<void> _editBuildingName(
+    BuildContext context,
+    String currentName,
+    Function(String) onSave,
+  ) async {
+    final ctrl = TextEditingController(text: currentName);
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.bgPanel,
+        title: Text(
+          'Edit Building Name',
+          style: GoogleFonts.barlowCondensed(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.textHi,
+          ),
+        ),
+        content: GcsTextField(
+          controller: ctrl,
+          label: 'Building Name',
+          hint: 'Enter building name',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              'CANCEL',
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 11,
+                color: AppTheme.textMid,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              onSave(ctrl.text.trim());
+              Navigator.pop(ctx);
+            },
+            child: Text(
+              'SAVE',
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.cyan,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  Future <void> _editHeight(
+    BuildContext context,
+    String currentHeight,
+    Function(String) onSave,
+  ) async {
+    final ctrl = TextEditingController(text: currentHeight);
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.bgPanel,
+        title: Text(
+          'Edit Building Height',
+          style: GoogleFonts.barlowCondensed(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.textHi,
+          ),
+        ),
+        content: GcsTextField(
+          controller: ctrl,
+          label: 'Building Height',
+          hint: 'Enter building height',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              'CANCEL',
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 11,
+                color: AppTheme.textMid,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              onSave(ctrl.text.trim());
+              Navigator.pop(ctx);
+            },
+            child: Text(
+              'SAVE',
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.cyan,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  Future<void> _editSurface(
+    BuildContext context,
+    String currentSurface,
+    Function(String) onSave,
+  ) async {
+    final ctrl = TextEditingController(text: currentSurface);
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.bgPanel,
+        title: Text(
+          'Edit Building Surface',
+          style: GoogleFonts.barlowCondensed(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.textHi,
+          ),
+        ),
+        content: GcsTextField(
+          controller: ctrl,
+          label: 'Building Surface',
+          hint: 'Enter building surface',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              'CANCEL',
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 11,
+                color: AppTheme.textMid,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              onSave(ctrl.text.trim());
+              Navigator.pop(ctx);
+            },
+            child: Text(
+              'SAVE',
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.cyan,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
 
   Future<void> _editCameraLink(
     BuildContext context,
@@ -2626,6 +2784,8 @@ class _TaskConfigScreenState extends State<TaskConfigScreen> {
       ),
     );
   }
+
+  
   
   
   @override
@@ -2666,11 +2826,62 @@ class _TaskConfigScreenState extends State<TaskConfigScreen> {
                   GcsCard(
                     child: Column(
                       children: [
-                        _CfgRow('Building', widget.task.buildingName ?? ''),
+                        // _CfgRow('Building', widget.task.buildingName ?? ''),
+                        // Divider(color: AppTheme.borderDim, height: 20),
+                        // _CfgRow('Height', '${widget.task.buildingHeight} m'),
+                        // Divider(color: AppTheme.borderDim, height: 20),
+                        // _CfgRow('Approx. Surface area', '${widget.task.surfaceArea} m²'),
+                        _CfgRow(
+                          'Building Name',
+                          widget.task.buildingName,
+                          isEditable: true,
+                          onEdit: () => _editBuildingName(
+                            context,
+                            widget.task.buildingName,
+                            (newVal) async {
+                              widget.task.buildingName = newVal;
+                              await IsarService.updateTask(widget.task);
+                              setState(() {});
+                            },
+                          ),
+                        ),
                         Divider(color: AppTheme.borderDim, height: 20),
-                        _CfgRow('Height', '${widget.task.buildingHeight} m'),
+                        _CfgRow(
+                          'Height',
+                          '${widget.task.buildingHeight} m',
+                          isEditable: true,
+                          onEdit: () => _editHeight(
+                            context,
+                            widget.task.buildingHeight.toString(),
+                            (newVal) async {
+                              final parsedHeight = double.tryParse(newVal);
+                              if (parsedHeight != null) {
+                                widget.task.buildingHeight = parsedHeight;
+                                await IsarService.updateTask(widget.task);
+                                setState(() {});
+                              }
+                            },
+                          ),
+                        ),
                         Divider(color: AppTheme.borderDim, height: 20),
-                        _CfgRow('Approx. Surface area', '${widget.task.surfaceArea} m²'),
+                        _CfgRow(
+                          'Approx. Surface area',
+                          '${widget.task.surfaceArea} m²',
+                          isEditable: true,
+                          onEdit: () => _editSurface(
+                            context,
+                            widget.task.surfaceArea.toString(),
+                            (newVal) async {
+                              final parsedSurface = double.tryParse(newVal);
+                              if (parsedSurface != null) {
+                                widget.task.surfaceArea = parsedSurface;
+                                await IsarService.updateTask(widget.task);
+                                setState(() {});
+                              }
+                            },
+                          ),
+                        ),
+
                         Divider(color: AppTheme.borderDim, height: 20),
                         _CfgRow('Device ID', widget.task.deviceId ?? ''),
                       ],
@@ -6772,59 +6983,59 @@ class _AlertsTab extends StatelessWidget {
 
 // //   const _ConfigTab({required this.task, required this.onTaskUpdated});
 
-// //   Future<void> _editCameraLink(
-// //     BuildContext context,
-// //     String cameraName,
-// //     String currentLink,
-// //     Function(String) onSave,
-// //   ) async {
-// //     final ctrl = TextEditingController(text: currentLink);
-// //     await showDialog(
-// //       context: context,
-// //       builder: (ctx) => AlertDialog(
-// //         backgroundColor: AppTheme.bgPanel,
-// //         title: Text(
-// //           'Edit $cameraName Link',
-// //           style: GoogleFonts.barlowCondensed(
-// //             fontSize: 18,
-// //             fontWeight: FontWeight.w700,
-// //             color: AppTheme.textHi,
-// //           ),
-// //         ),
-// //         content: GcsTextField(
-// //           controller: ctrl,
-// //           label: 'RTSP URL',
-// //           hint: 'rtsp://...',
-// //         ),
-// //         actions: [
-// //           TextButton(
-// //             onPressed: () => Navigator.pop(ctx),
-// //             child: Text(
-// //               'CANCEL',
-// //               style: GoogleFonts.jetBrainsMono(
-// //                 fontSize: 11,
-// //                 color: AppTheme.textMid,
-// //               ),
-// //             ),
-// //           ),
-// //           TextButton(
-// //             onPressed: () {
-// //               onSave(ctrl.text.trim());
-// //               Navigator.pop(ctx);
-// //             },
-// //             child: Text(
-// //               'SAVE',
-// //               style: GoogleFonts.jetBrainsMono(
-// //                 fontSize: 11,
-// //                 fontWeight: FontWeight.w700,
-// //                 color: AppTheme.cyan,
-// //               ),
-// //             ),
-// //           ),
-// //         ],
-// //       ),
-// //     );
-// //   }
+  // Future<void> _editCameraLink(
+  //   BuildContext context,
+  //   String cameraName,
+  //   String currentLink,
+  //   Function(String) onSave,
+  // ) async {
+  //   final ctrl = TextEditingController(text: currentLink);
+  //   await showDialog(
+  //     context: context,
+  //     builder: (ctx) => AlertDialog(
+  //       backgroundColor: AppTheme.bgPanel,
+  //       title: Text(
+  //         'Edit $cameraName Link',
+  //         style: GoogleFonts.barlowCondensed(
+  //           fontSize: 18,
+  //           fontWeight: FontWeight.w700,
+  //           color: AppTheme.textHi,
+  //         ),
+  //       ),
+  //       content: GcsTextField(
+  //         controller: ctrl,
+  //         label: 'RTSP URL',
+  //         hint: 'rtsp://...',
+  //       ),
+  //       actions: [
+  //         TextButton(
+  //           onPressed: () => Navigator.pop(ctx),
+  //           child: Text(
+  //             'CANCEL',
+  //             style: GoogleFonts.jetBrainsMono(
+  //               fontSize: 11,
+  //               color: AppTheme.textMid,
+  //             ),
+  //           ),
+  //         ),
+  //         TextButton(
+  //           onPressed: () {
+  //             onSave(ctrl.text.trim());
+  //             Navigator.pop(ctx);
+  //           },
+  //           child: Text(
+  //             'SAVE',
+  //             style: GoogleFonts.jetBrainsMono(
+  //               fontSize: 11,
+  //               fontWeight: FontWeight.w700,
+  //               color: AppTheme.cyan,
+  //             ),
+  //           ),
+  //         ),
+  //       ],
+  //     ),
+  //   );
+  // }
 
 // //   @override
 // //   Widget build(BuildContext context) {

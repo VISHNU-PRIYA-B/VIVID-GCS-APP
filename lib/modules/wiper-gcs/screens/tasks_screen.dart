@@ -1745,6 +1745,7 @@ class _TaskCardState extends State<_TaskCard> {
 }
 
   Widget _statusChip(Color accent) => Container(
+    
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
     decoration: BoxDecoration(
       color: accent.withOpacity(0.08),
@@ -1755,7 +1756,7 @@ class _TaskCardState extends State<_TaskCard> {
       mainAxisSize: MainAxisSize.min,
       children: [
         PulseDot(color: accent, size: 5, pulse: widget.isActive),
-        const SizedBox(width: 4,),
+        const SizedBox(width: 4,height: 25),
         Text(
           widget.isActive ? 'ACTIVE' : 'IDLE',
           style: GoogleFonts.jetBrainsMono(
@@ -1815,7 +1816,8 @@ class _TaskCardState extends State<_TaskCard> {
           children: [
             Icon(
               widget.isActive ? Icons.pause_rounded : Icons.play_arrow_rounded,
-              size: 16,
+              size: 30,
+              fontWeight: FontWeight.w700,
               color: disabled
                   ? AppTheme.textLo
                   : (widget.isActive ? AppTheme.amber : AppTheme.green),

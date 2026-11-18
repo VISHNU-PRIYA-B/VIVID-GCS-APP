@@ -119,36 +119,6 @@ class _BotSelectScreenState extends State<BotSelectScreen>
   }
 
   List<SidebarItem> _sidebarItems(BuildContext ctx) => [
-    // SidebarItem(
-    //   icon: Icons.format_paint_rounded,
-    //   label: 'VIBRANTQUE Bot',
-    //   sublabel: 'Vibrantque-GCS · USB serial',
-    //   accent: AppTheme.orange,
-    //   onTap: () {
-    //     ScaffoldMessenger.of(ctx).showSnackBar(
-    //       SnackBar(
-    //         content: Text(
-    //           'Vibrantque module paused',
-    //           style: GoogleFonts.jetBrainsMono(
-    //             fontSize: 12,
-    //             color: AppTheme.textHi,
-    //           ),
-    //         ),
-    //         backgroundColor: AppTheme.bgCard,
-    //       ),
-    //     );
-    //   },
-    // ),
-    // SidebarItem(
-    //   icon: Icons.water_drop_rounded,
-    //   label: 'WIPERQUE Bot',
-    //   sublabel: 'Wiperque-GCS · Tasks',
-    //   accent: AppTheme.cyan,
-    //   onTap: () => Navigator.push(
-    //     ctx,
-    //     MaterialPageRoute(builder: (_) => const TasksScreen()),
-    //   ),
-    // ),
     SidebarItem(
       icon: Icons.settings_outlined,
       label: 'System Settings',
