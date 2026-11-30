@@ -56,7 +56,7 @@ class _BotSelectScreenState extends State<BotSelectScreen>
                 height: 32,
                 decoration: BoxDecoration(
                   color: AppTheme.red.withOpacity(0.10),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppTheme.red.withOpacity(0.35)),
                 ),
                 child: Icon(
@@ -68,7 +68,7 @@ class _BotSelectScreenState extends State<BotSelectScreen>
               const SizedBox(width: 12),
               Text(
                 'Sign Out',
-                style: GoogleFonts.barlowCondensed(
+                style: AppTheme.display(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.textHi,
@@ -78,7 +78,7 @@ class _BotSelectScreenState extends State<BotSelectScreen>
           ),
           content: Text(
             'End your session and return\nto the login screen?',
-            style: GoogleFonts.jetBrainsMono(
+            style: AppTheme.body(
               fontSize: 12,
               color: AppTheme.textMid,
               height: 1.6,
@@ -89,7 +89,7 @@ class _BotSelectScreenState extends State<BotSelectScreen>
               onPressed: () => Navigator.pop(dialogCtx),
               child: Text(
                 'CANCEL',
-                style: GoogleFonts.jetBrainsMono(
+                style: AppTheme.body(
                   fontSize: 11,
                   color: AppTheme.textMid,
                 ),
@@ -105,7 +105,7 @@ class _BotSelectScreenState extends State<BotSelectScreen>
               },
               child: Text(
                 'SIGN OUT',
-                style: GoogleFonts.jetBrainsMono(
+                style: AppTheme.body(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.red,
@@ -176,26 +176,30 @@ class _BotSelectScreenState extends State<BotSelectScreen>
                     children: [
                       _FadeSlide(
                         anim: _anims[0],
-                        child: Column(
+                        child:Padding(padding: const EdgeInsets.only(left: 30.0),
+                        // padding: const EdgeInsets.only(left: 4.0)
+                        
+                          child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               'SELECT MODULE',
-                              style: GoogleFonts.jetBrainsMono(
-                                fontSize: 9,
-                                color: AppTheme.textLo,
-                                letterSpacing: 2.5,
+                              style: AppTheme.body(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.amber,
+                                letterSpacing: 1.6,
                               ),
                             ),
                             const SizedBox(height: 6),
                             Text(
                               'Robotic Control\nInterfaces',
-                              style: GoogleFonts.barlowCondensed(
+                              style: AppTheme.display(
                                 fontSize: AppTheme.adaptive(context, 28, 34),
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 color: AppTheme.textHi,
-                                height: 1.0,
-                                letterSpacing: 0.5,
+                                height: 1.1,
+                                letterSpacing: -0.2,
                               ),
                             ),
                             const SizedBox(height: 14),
@@ -205,18 +209,20 @@ class _BotSelectScreenState extends State<BotSelectScreen>
                                 const SizedBox(width: 6),
                                 Text(
                                   '2 MODULES AVAILABLE',
-                                  style: GoogleFonts.jetBrainsMono(
-                                    fontSize: 9,
+                                  style: AppTheme.body(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
                                     color: AppTheme.textMid,
-                                    letterSpacing: 1.5,
+                                    letterSpacing: 0.6,
                                   ),
                                 ),
-                                const SizedBox(width: 16),
+                                const SizedBox(width: 24),
                                 GcsChip(label: 'ONLINE', color: AppTheme.green),
                               ],
                             ),
                           ],
                         ),
+                      ),
                       ),
                       const SizedBox(height: 28),
 
@@ -228,6 +234,7 @@ class _BotSelectScreenState extends State<BotSelectScreen>
                             children: [
                               Expanded(
                                 child: _BotCard(
+                                  // t1,t2
                                   title: 'WIPERQUE',
                                   code: 'Wiperque-GCS',
                                   subtitle: 'High-Rise Facade Cleaning Robot',
@@ -238,22 +245,33 @@ class _BotSelectScreenState extends State<BotSelectScreen>
                                   icon: Icons.water_drop_rounded,
                                   accent: AppTheme.cyan,
                                   glow: AppTheme.cyanGlow,
-                                  tag: 'WIFI / LTE',
+                                  tag: 'USB - UART',
                                   tagColor: AppTheme.cyan,
-                                  specs: const ['WebRTC', 'MQTT', 'Task DB'],
+                                  specs: const ['RTSP', 'Telemetry', 'Mapping'],
                                   status: 'READY',
                                   statusColor: AppTheme.green,
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const TasksScreen(),
-                                    ),
-                                  ),
+                                  onTap: () {},
+                                  onLaunch: () async {
+                                    await Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const TasksScreen(),
+                                      ),
+                                    );
+                                  },
+                                 
+                                  // onTap: () => Navigator.push(
+                                  //   context,
+                                  //   MaterialPageRoute(
+                                  //     builder: (_) => const TasksScreen(),
+                                  //   ),
+                                  // ),
                                 ),
                               ),
                               const SizedBox(width: 16),
                               Expanded(
                                 child: _BotCard(
+                                  // t1,t2
                                   title: 'VIBRANTQUE',
                                   code: 'Vibrantque-GCS',
                                   subtitle: 'Industrial Spray Painting Robot',
@@ -264,11 +282,10 @@ class _BotSelectScreenState extends State<BotSelectScreen>
                                   icon: Icons.format_paint_rounded,
                                   accent: AppTheme.orange,
                                   glow: AppTheme.orangeGlow,
-                                  tag: 'USB SERIAL',
+                                  tag: 'USB - UART',
                                   tagColor: AppTheme.orange,
                                   specs: const [
-                                    'MAVLink v2',
-                                    'USB CDC',
+                                    'Telemetry',
                                     'RTSP',
                                   ],
                                   status: 'PAUSED',
@@ -285,6 +302,7 @@ class _BotSelectScreenState extends State<BotSelectScreen>
                             _FadeSlide(
                               anim: _anims[2],
                               child: _BotCard(
+                                // t1,t2
                                 title: 'Wiperque BOT',
                                 code: 'WIPERQUE-GCS',
                                 subtitle: 'High-Rise Wiperque Robot',
@@ -293,23 +311,33 @@ class _BotSelectScreenState extends State<BotSelectScreen>
                                 icon: Icons.water_drop_rounded,
                                 accent: AppTheme.cyan,
                                 glow: AppTheme.cyanGlow,
-                                tag: 'WIFI / LTE',
+                                tag: 'USB / UART',
                                 tagColor: AppTheme.cyan,
-                                specs: const ['WebRTC', 'MQTT', 'Task DB'],
+                                specs: const ['RTSP', 'Telemetry', 'Mapping'],
                                 status: 'READY',
                                 statusColor: AppTheme.green,
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => const TasksScreen(),
-                                  ),
-                                ),
+                                onTap: () {},
+                                  onLaunch: () async {
+                                    await Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const TasksScreen(),
+                                      ),
+                                    );
+                                  },
+                                // onTap: () => Navigator.push(
+                                //   context,
+                                //   MaterialPageRoute(
+                                //     builder: (_) => const TasksScreen(),
+                                //   ),
+                                // ),
                               ),
                             ),
                             const SizedBox(height: 14),
                             _FadeSlide(
                               anim: _anims[1],
                               child: _BotCard(
+                                // t1,t2
                                 title: 'Vibrantque Bot',
                                 code: 'VIBRANTQUE-GCS',
                                 subtitle: 'Industrial Spray Painting Robot',
@@ -318,9 +346,9 @@ class _BotSelectScreenState extends State<BotSelectScreen>
                                 icon: Icons.format_paint_rounded,
                                 accent: AppTheme.orange,
                                 glow: AppTheme.orangeGlow,
-                                tag: 'USB SERIAL',
+                                tag: 'USB - UART',
                                 tagColor: AppTheme.orange,
-                                specs: const ['MAVLink v2', 'USB CDC', 'RTSP'],
+                                specs: const ['RTSP', 'Telemetry'],
                                 status: 'PAUSED',
                                 statusColor: AppTheme.amber,
                                 onTap: () {},
@@ -334,8 +362,8 @@ class _BotSelectScreenState extends State<BotSelectScreen>
                         anim: _anims[2],
                         child: Center(
                           child: Text(
-                            'VIVID ROBOTICS  ·  GCS v2.0  ·  ADAPTIVE BUILD',
-                            style: GoogleFonts.jetBrainsMono(
+                            'VIVIDOBOTS  ·  GCS v2.0  ·  ADAPTIVE BUILD',
+                            style: AppTheme.body(
                               fontSize: 8,
                               color: AppTheme.textLo,
                               letterSpacing: 1.5,
@@ -358,7 +386,10 @@ class _BotSelectScreenState extends State<BotSelectScreen>
 
 // ── Bot card ──────────────────────────────────────────────────────────────────
 class _BotCard extends StatefulWidget {
+  // final String title;
+  // t1,t2
   final String title;
+  // final String title2;
   final String code;
   final String subtitle;
   final String description;
@@ -371,9 +402,13 @@ class _BotCard extends StatefulWidget {
   final String status;
   final Color statusColor;
   final VoidCallback onTap;
+  final Future<void> Function()? onLaunch; // null = swipe disabled
 
   const _BotCard({
+    // required this.title,
+    // t1,t2
     required this.title,
+    // required this.title2,
     required this.code,
     required this.subtitle,
     required this.description,
@@ -386,6 +421,7 @@ class _BotCard extends StatefulWidget {
     required this.status,
     required this.statusColor,
     required this.onTap,
+    this.onLaunch,
   });
 
   @override
@@ -393,10 +429,137 @@ class _BotCard extends StatefulWidget {
 }
 
 class _BotCardState extends State<_BotCard> {
+  // bool _pressed = false;
+  // bool _launching = false;
+
   bool _pressed = false;
+  bool _launching = false;
+  bool _dragging = false;
+  double _dragX = 0;
+
+  Future<void> _launch() async {
+    if (_launching || widget.onLaunch == null) return;
+    _launching = true;
+    await widget.onLaunch!();
+    if (!mounted) return;
+    setState(() {
+      _launching = false;
+      _dragging = false;
+      _dragX = 0; // animates back to the start on return
+    });
+  }
+
+  Widget _buildLaunchPill(Color accent, bool light) {
+    final bool enabled = widget.onLaunch != null;
+    const double boxW = 52;
+
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.5,
+      child: Container(
+        height: 52,
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: AppTheme.bgRaised.withOpacity(light ? 0.6 : 0.4),
+          borderRadius: BorderRadius.circular(AppTheme.rLg),
+          border: Border.all(color: AppTheme.borderMid),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final double maxDrag = constraints.maxWidth - boxW;
+            final double progress =
+                maxDrag > 0 ? (_dragX / maxDrag).clamp(0.0, 1.0) : 0.0;
+
+            return Stack(
+              children: [
+                // Label stays still and fades as the box passes over it
+                Positioned.fill(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: boxW),
+                    child: Center(
+                      child: Opacity(
+                        opacity: 1.0 - progress,
+                        child: Text(
+                          'Launch ${widget.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.body(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.textHi,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Draggable icon box
+                AnimatedPositioned(
+                  duration: _dragging
+                      ? Duration.zero
+                      : const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  left: _dragX,
+                  top: 0,
+                  bottom: 0,
+                  width: boxW,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    // onHorizontalDragStart: enabled && !_launching
+                    //     ? (_) => setState(() => _dragging = true)
+                    //     : null,
+                    onHorizontalDragStart: enabled && !_launching
+                      ? (_) => setState(() {
+                            _dragging = true;
+                            _pressed = false;
+                          })
+                      : null,
+                    onHorizontalDragUpdate: enabled && !_launching
+                        ? (d) {
+                            final double next =
+                                (_dragX + d.delta.dx).clamp(0.0, maxDrag);
+                            setState(() => _dragX = next);
+                            if (next >= maxDrag - 1) _launch(); // hit the end
+                          }
+                        : null,
+                    onHorizontalDragEnd: enabled && !_launching
+                        ? (_) => setState(() {
+                              _dragging = false;
+                              _dragX = 0; // released early, snap back
+                            })
+                        : null,
+                    onHorizontalDragCancel: enabled && !_launching
+                        ? () => setState(() {
+                              _dragging = false;
+                              _dragX = 0;
+                            })
+                        : null,
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        borderRadius: BorderRadius.circular(AppTheme.rMd),
+                      ),
+                      child: Icon(
+                        Icons.keyboard_double_arrow_right_rounded,
+                        color: AppTheme.on(accent),
+                        size: 22,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final accent = widget.accent;
+    final light = AppTheme.isLightMode.value;
     return GestureDetector(
       onTapDown: (_) => setState(() => _pressed = true),
       onTapUp: (_) {
@@ -405,164 +568,418 @@ class _BotCardState extends State<_BotCard> {
       },
       onTapCancel: () => setState(() => _pressed = false),
       child: AnimatedScale(
-        scale: _pressed ? 0.97 : 1.0,
-        duration: const Duration(milliseconds: 100),
+        scale: _pressed ? 0.98 : 1.0,
+        duration: const Duration(milliseconds: 120),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.all(20),
+          duration: const Duration(milliseconds: 180),
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: AppTheme.bgCard,
-            borderRadius: BorderRadius.circular(10),
+            gradient: AppTheme.cardGradient,
+            borderRadius: BorderRadius.circular(AppTheme.rXl),
             border: Border.all(
               color: _pressed
-                  ? widget.accent.withOpacity(0.5)
-                  : AppTheme.borderMid,
+                  ? accent.withOpacity(0.55)
+                  : AppTheme.borderDim.withOpacity(0.8),
               width: 1.2,
             ),
-            boxShadow: _pressed
-                ? [
-                    BoxShadow(
-                      color: widget.accent.withOpacity(0.08),
-                      blurRadius: 20,
-                      spreadRadius: 2,
-                    ),
-                  ]
-                : [],
+            boxShadow: [
+              ...AppTheme.softShadow,
+              if (_pressed)
+                BoxShadow(
+                  color: accent.withOpacity(0.18),
+                  blurRadius: 28,
+                  spreadRadius: 2,
+                ),
+            ],
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Stack(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: widget.glow,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: widget.accent.withOpacity(0.3)),
+              // Hero glow + oversized icon (stands in for the product image).
+              Positioned(
+                right: -30,
+                top: -30,
+                child: Container(
+                  width: 190,
+                  height: 190,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        accent.withOpacity(light ? 0.16 : 0.22),
+                        accent.withOpacity(0),
+                      ],
                     ),
-                    child: Icon(widget.icon, color: widget.accent, size: 24),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                ),
+              ),
+              Positioned(
+                right: 18,
+                top: 18,
+                child: Icon(
+                  widget.icon,
+                  size: 92,
+                  color: accent.withOpacity(light ? 0.14 : 0.18),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          widget.title,
-                          style: GoogleFonts.barlowCondensed(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.textHi,
-                            letterSpacing: 1.5,
+                        Container(
+                          width: 50,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [accent, accent.withOpacity(0.65)],
+                            ),
+                            borderRadius: BorderRadius.circular(AppTheme.rMd),
+                            boxShadow: AppTheme.glow(accent, strength: 0.35),
+                          ),
+                          child: Icon(
+                            widget.icon,
+                            color: AppTheme.on(accent),
+                            size: 26,
                           ),
                         ),
-                        Text(
-                          widget.code,
-                          style: GoogleFonts.jetBrainsMono(
-                            fontSize: 9,
-                            color: widget.accent,
-                            letterSpacing: 1.5,
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                // t1,t2
+                                widget.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTheme.display(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.textHi,
+                                  letterSpacing: 0.3,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                widget.subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTheme.body(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppTheme.textMid,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: widget.statusColor.withOpacity(0.16),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              PulseDot(
+                                color: widget.statusColor,
+                                size: 6,
+                                pulse: widget.status == 'READY',
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                widget.status,
+                                style: AppTheme.body(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: widget.statusColor,
+                                  letterSpacing: 0.6,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: widget.statusColor.withOpacity(0.10),
-                      border: Border.all(
-                        color: widget.statusColor.withOpacity(0.35),
+                    const SizedBox(height: 18),
+                    // Reference-style progress accent bar
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: Stack(
+                        children: [
+                          Container(height: 5, color: AppTheme.borderDim),
+                          FractionallySizedBox(
+                            widthFactor: widget.status == 'READY' ? 1.0 : 0.4,
+                            child: Container(
+                              height: 5,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [accent.withOpacity(0.7), accent],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      borderRadius: BorderRadius.circular(4),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    const SizedBox(height: 14),
+                    Text(
+                      widget.description,
+                      style: AppTheme.body(
+                        fontSize: 12.5,
+                        color: AppTheme.textMid,
+                        height: 1.55,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
                       children: [
-                        PulseDot(
-                          color: widget.statusColor,
-                          size: 5,
-                          pulse: widget.status == 'READY',
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          widget.status,
-                          style: GoogleFonts.jetBrainsMono(
-                            fontSize: 8,
-                            fontWeight: FontWeight.w700,
-                            color: widget.statusColor,
-                            letterSpacing: 1,
-                          ),
+                        GcsChip(label: widget.code, color: accent),
+                        GcsChip(label: widget.tag, color: widget.tagColor),
+                        ...widget.specs.map(
+                          (s) => GcsChip(label: s, color: AppTheme.textMid),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Container(
-                height: 1,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      widget.accent.withOpacity(0.3),
-                      Colors.transparent,
-                    ],
-                  ),
+                    const SizedBox(height: 16),
+                    _buildLaunchPill(accent, light),
+//                     // "Slide to …"-style launch pill (visual only — the
+//                     // whole card remains the tap target, as before).
+//                     Container(
+//                       height: 52,
+//                       padding: const EdgeInsets.all(5),
+//                       decoration: BoxDecoration(
+//                         color: AppTheme.bgRaised.withOpacity(light ? 0.6 : 0.4),
+//                         borderRadius: BorderRadius.circular(AppTheme.rLg),
+//                         border: Border.all(color: AppTheme.borderMid),
+//                       ),
+//                     //   child: Row(
+//                     //     children: [
+//                     //       Container(
+//                     //         width: 52,
+//                     //         decoration: BoxDecoration(
+//                     //           color: accent,
+//                     //           borderRadius: BorderRadius.circular(AppTheme.rMd),
+//                     //         ),
+//                     //         child: Icon(
+//                     //           Icons.keyboard_double_arrow_right_rounded,
+//                     //           color: AppTheme.on(accent),
+//                     //           size: 22,
+//                     //         ),
+                            
+//                     //       ),
+//                     //       Expanded(
+//                     //         child: Center(
+//                     //           child: Text(
+//                     //             'Launch ${widget.title}',
+//                     //             maxLines: 1,
+//                     //             overflow: TextOverflow.ellipsis,
+//                     //             style: AppTheme.body(
+//                     //               fontSize: 14,
+//                     //               fontWeight: FontWeight.w700,
+//                     //               color: AppTheme.textHi,
+//                     //             ),
+//                     //           ),
+//                     //         ),
+//                     //         // onTap: () => Navigator.push(
+//                     //         //   context,
+//                     //         //   MaterialPageRoute(
+//                     //         //     builder: (_) => const TasksScreen(),
+//                     //         //     ),
+//                     //         //     ),
+//                     //       ),
+//                     //       const SizedBox(width: 52),
+                          
+//                     //     ],
+//                     //   ),
+//                     // ),
+
+
+
+//                     child: GestureDetector(
+//                       behavior: HitTestBehavior.opaque,
+//                       onTap: () => Navigator.push(
+//                         context,
+//                         MaterialPageRoute(builder: (_) => const TasksScreen()),
+//                       ),
+
+//                       child: Row(
+//                         children: [
+//                           Container(
+//                             width: 52,
+//                             alignment: Alignment.center,
+//                             decoration: BoxDecoration(
+//                               color: accent,
+//                               borderRadius: BorderRadius.circular(AppTheme.rMd),
+//                             ),
+//                             child: Icon(
+//                               Icons.keyboard_double_arrow_right_rounded,
+//                               color: AppTheme.on(accent),
+//                               size: 22,
+//                             ),
+//                           ),
+//                           Expanded(
+//                             child: Center(
+//                               child: Text(
+//                                 // t1,t2
+//                                 'Launch ${widget.title}',
+//                                 maxLines: 1,
+//                                 overflow: TextOverflow.ellipsis,
+//                                 style: AppTheme.body(
+//                                   fontSize: 14,
+//                                   fontWeight: FontWeight.w700,
+//                                   color: AppTheme.textHi,
+//                                 ),
+//                               ),
+//                             ),
+//                           ),
+//                           const SizedBox(width: 52),
+//                         ],
+//                       ),
+//                     ),
+
+//                     // icon movement
+
+//                     // child: GestureDetector(
+//                     //     behavior: HitTestBehavior.opaque,
+//                     //     onTap: () async {
+//                     //       if (_launching) return;
+//                     //       setState(() => _launching = true);          // icon slides right
+//                     //       await Future.delayed(const Duration(milliseconds: 280));
+//                     //       if (!mounted) return;
+//                     //       await Navigator.push(
+//                     //         context,
+//                     //         MaterialPageRoute(builder: (_) => const TasksScreen()),
+//                     //       );
+//                     //       if (mounted) setState(() => _launching = false); // reset when you come back
+//                     //     },
+//                     //     child: Row(
+//                     //       children: [
+//                     //         Container(
+//                     //           width: 52,
+//                     //           padding: const EdgeInsets.symmetric(horizontal: 8),
+//                     //           decoration: BoxDecoration(
+//                     //             color: accent,
+//                     //             borderRadius: BorderRadius.circular(AppTheme.rMd),
+//                     //           ),
+//                     //           child: AnimatedAlign(
+//                     //             duration: const Duration(milliseconds: 260),
+//                     //             curve: Curves.easeOutCubic,
+//                     //             alignment: _launching ? Alignment.centerRight : Alignment.center,
+//                     //             child: Icon(
+//                     //               Icons.keyboard_double_arrow_right_rounded,
+//                     //               color: AppTheme.on(accent),
+//                     //               size: 22,
+//                     //             ),
+//                     //           ),
+//                     //         ),
+//                     //         Expanded(
+//                     //           child: Center(
+//                     //             child: Text(
+//                     //               'Launch ${widget.title}',
+//                     //               maxLines: 1,
+//                     //               overflow: TextOverflow.ellipsis,
+//                     //               style: AppTheme.body(
+//                     //                 fontSize: 14,
+//                     //                 fontWeight: FontWeight.w700,
+//                     //                 color: AppTheme.textHi,
+//                     //               ),
+//                     //             ),
+//                     //           ),
+//                     //         ),
+//                     //         const SizedBox(width: 52),
+//                     //       ],
+//                     //     ),
+//                     //   ),
+
+// // swipe right
+                  
+//                       // child: GestureDetector(
+//                       //   behavior: HitTestBehavior.opaque,
+//                       //   // onTap: () async {
+//                       //   //   if (_launching) return;
+//                       //   //   setState(() => _launching = true);            // box slides right
+//                       //   //   await Future.delayed(const Duration(milliseconds: 350));
+//                       //   //   if (!mounted) return;
+//                       //   //   await Navigator.push(
+//                       //   //     context,
+//                       //   //     MaterialPageRoute(builder: (_) => const TasksScreen()),
+//                       //   //   );
+//                       //   //   if (mounted) setState(() => _launching = false); // slide back on return
+//                       //   // },
+//                       //   onTap: () async {
+//                       //     if (widget.onLaunch == null || _launching) return;
+//                       //     setState(() => _launching = true);            // box slides right
+//                       //     await Future.delayed(const Duration(milliseconds: 350));
+//                       //     if (!mounted) return;
+//                       //     await widget.onLaunch!();
+//                       //     if (mounted) setState(() => _launching = false); // slide back on return
+//                       //   },
+
+//                       //   child: LayoutBuilder(
+//                       //     builder: (context, constraints) {
+//                       //       const double boxW = 52;
+//                       //       return Stack(
+//                       //         children: [
+//                       //           // Text stays still underneath
+//                       //           Positioned.fill(
+//                       //             child: Padding(
+//                       //               padding: const EdgeInsets.symmetric(horizontal: boxW),
+//                       //               child: Center(
+//                       //                 child: Text(
+//                       //                   'Launch ${widget.title}',
+//                       //                   maxLines: 1,
+//                       //                   overflow: TextOverflow.ellipsis,
+//                       //                   style: AppTheme.body(
+//                       //                     fontSize: 14,
+//                       //                     fontWeight: FontWeight.w700,
+//                       //                     color: AppTheme.textHi,
+//                       //                   ),
+//                       //                 ),
+//                       //               ),
+//                       //             ),
+//                       //           ),
+
+//                       //           // The whole icon box slides over the text
+//                       //           AnimatedPositioned(
+//                       //             duration: const Duration(milliseconds: 320),
+//                       //             curve: Curves.easeInOutCubic,
+//                       //             left: _launching ? constraints.maxWidth - boxW : 0,
+//                       //             top: 0,
+//                       //             bottom: 0,
+//                       //             width: boxW,
+//                       //             child: Container(
+//                       //               alignment: Alignment.center,
+//                       //               decoration: BoxDecoration(
+//                       //                 color: accent,
+//                       //                 borderRadius: BorderRadius.circular(AppTheme.rMd),
+//                       //               ),
+//                       //               child: Icon(
+//                       //                 Icons.keyboard_double_arrow_right_rounded,
+//                       //                 color: AppTheme.on(accent),
+//                       //                 size: 22,
+//                       //               ),
+//                       //             ),
+//                       //           ),
+//                       //         ],
+//                       //       );
+//                       //     },
+//                       //   ),
+//                       // ),
+//                     )
+                  ],
                 ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                widget.subtitle.toUpperCase(),
-                style: GoogleFonts.jetBrainsMono(
-                  fontSize: 9,
-                  color: widget.accent,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                widget.description,
-                style: GoogleFonts.jetBrainsMono(
-                  fontSize: 11,
-                  color: AppTheme.textMid,
-                  height: 1.6,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: widget.specs
-                    .map((s) => GcsChip(label: s, color: widget.accent))
-                    .toList(),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  GcsChip(label: widget.tag, color: widget.tagColor),
-                  const Spacer(),
-                  Text(
-                    'LAUNCH',
-                    style: GoogleFonts.jetBrainsMono(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: widget.accent,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    color: widget.accent,
-                    size: 16,
-                  ),
-                ],
               ),
             ],
           ),

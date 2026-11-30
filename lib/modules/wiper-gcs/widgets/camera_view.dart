@@ -370,7 +370,7 @@ void didUpdateWidget(covariant CameraView old) {
               if (mounted) {
                 final mb = (length / (1024 * 1024)).toStringAsFixed(2);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('✅ SCANNER SAVED: $mb MB'), backgroundColor: Colors.green),
+                  SnackBar(content: Text('✅ SCANNER SAVED: $mb MB'), backgroundColor: AppTheme.green),
                 );
               }
             } catch (e) {
@@ -378,7 +378,7 @@ void didUpdateWidget(covariant CameraView old) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('❌ DB ERROR (Scanner): $e'),
-                    backgroundColor: Colors.red,
+                    backgroundColor: AppTheme.red,
                     duration: const Duration(seconds: 10),
                   ),
                 );
@@ -452,7 +452,7 @@ void didUpdateWidget(covariant CameraView old) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${widget.label} Recording Started', style: GoogleFonts.jetBrainsMono(fontSize: 12)),
+            content: Text('${widget.label} Recording Started', style: AppTheme.body(fontSize: 12)),
             backgroundColor: AppTheme.green,
           ),
         );
@@ -713,7 +713,7 @@ void _spawnFFmpegProcess(RecordSessionState s, int currentStartNum) async {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text('CRASH: ${logs?.split('\n').last ?? "Error"}'),
-                backgroundColor: Colors.red,
+                backgroundColor: AppTheme.red,
                 duration: const Duration(seconds: 10),
               ),
             );
@@ -737,7 +737,7 @@ void _spawnFFmpegProcess(RecordSessionState s, int currentStartNum) async {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('✅ DB SAVED: $mb MB'),
-                    backgroundColor: Colors.green,
+                    backgroundColor: AppTheme.green,
                     duration: const Duration(seconds: 5),
                   ),
                 );
@@ -747,7 +747,7 @@ void _spawnFFmpegProcess(RecordSessionState s, int currentStartNum) async {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('❌ DB ERROR: $e'),
-                    backgroundColor: Colors.red,
+                    backgroundColor: AppTheme.red,
                     duration: const Duration(seconds: 10),
                   ),
                 );
@@ -1180,12 +1180,12 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(
                               color: AppTheme.bgCard.withOpacity(0.8),
-                              borderRadius: BorderRadius.circular(6),
+                              borderRadius: BorderRadius.circular(12),
                               border: Border.all(color: AppTheme.cyan),
                             ),
                             child: Text(
                               '${widget.label} (LIVE)',
-                              style: GoogleFonts.jetBrainsMono(color: AppTheme.cyan, fontWeight: FontWeight.bold),
+                              style: AppTheme.body(color: AppTheme.cyan, fontWeight: FontWeight.bold),
                             ),
                           ),
                           ValueListenableBuilder<bool>(
@@ -1202,7 +1202,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
                                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                         decoration: BoxDecoration(
                                           color: AppTheme.red.withOpacity(0.8),
-                                          borderRadius: BorderRadius.circular(6),
+                                          borderRadius: BorderRadius.circular(12),
                                           border: Border.all(color: AppTheme.red),
                                         ),
                                         child: Row(
@@ -1213,7 +1213,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
                                               valueListenable: _timerText,
                                               builder: (ctx, time, _) => Text(
                                                 'REC $time',
-                                                style: GoogleFonts.jetBrainsMono(
+                                                style: AppTheme.body(
                                                     color: Colors.white, fontWeight: FontWeight.bold),
                                               ),
                                             ),
@@ -1226,12 +1226,12 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
                                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                           decoration: BoxDecoration(
                                             color: AppTheme.amber.withOpacity(0.8),
-                                            borderRadius: BorderRadius.circular(6),
+                                            borderRadius: BorderRadius.circular(12),
                                             border: Border.all(color: AppTheme.amber),
                                           ),
                                           child: Text(
                                             'PAUSED',
-                                            style: GoogleFonts.jetBrainsMono(
+                                            style: AppTheme.body(
                                                 color: Colors.black, fontWeight: FontWeight.bold),
                                           ),
                                         ),
@@ -1272,7 +1272,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
                                       height: 28,
                                       child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white),
                                     )
-                                  : const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 28),
+                                  : Icon(Icons.camera_alt_rounded, color: AppTheme.onPrimary, size: 28),
                             ),
                           ),
                         ],
@@ -1315,7 +1315,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
         height: h,
         decoration: BoxDecoration(
           color: AppTheme.bgRaised,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: AppTheme.borderDim),
         ),
         child: Stack(
@@ -1323,7 +1323,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
             if (hasUrl)
               Positioned.fill(
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(14),
                   child: ExoStreamView(controller: _exoSmall, cover: true),
                 ),
               )
@@ -1390,7 +1390,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
                                 height: 18,
                                 child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                               )
-                            : const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 16),
+                            : Icon(Icons.camera_alt_rounded, color: AppTheme.onPrimary, size: 16),
                       ),
                     ),
                   ],
@@ -1850,7 +1850,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
 //       if (mounted) {
 //         ScaffoldMessenger.of(context).showSnackBar(
 //           SnackBar(
-//             content: Text('${widget.label} Recording Started', style: GoogleFonts.jetBrainsMono(fontSize: 12)),
+//             content: Text('${widget.label} Recording Started', style: AppTheme.mono(fontSize: 12)),
 //             backgroundColor: AppTheme.green,
 //           ),
 //         );
@@ -2511,7 +2511,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
 //                             ),
 //                             child: Text(
 //                               '${widget.label} (LIVE)',
-//                               style: GoogleFonts.jetBrainsMono(color: AppTheme.cyan, fontWeight: FontWeight.bold),
+//                               style: AppTheme.mono(color: AppTheme.cyan, fontWeight: FontWeight.bold),
 //                             ),
 //                           ),
 //                           ValueListenableBuilder<bool>(
@@ -2539,7 +2539,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
 //                                               valueListenable: _timerText,
 //                                               builder: (ctx, time, _) => Text(
 //                                                 'REC $time',
-//                                                 style: GoogleFonts.jetBrainsMono(
+//                                                 style: AppTheme.mono(
 //                                                     color: Colors.white, fontWeight: FontWeight.bold),
 //                                               ),
 //                                             ),
@@ -2557,7 +2557,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
 //                                           ),
 //                                           child: Text(
 //                                             'PAUSED',
-//                                             style: GoogleFonts.jetBrainsMono(
+//                                             style: AppTheme.mono(
 //                                                 color: Colors.black, fontWeight: FontWeight.bold),
 //                                           ),
 //                                         ),
@@ -2598,7 +2598,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
 //                                       height: 28,
 //                                       child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white),
 //                                     )
-//                                   : const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 28),
+//                                   : Icon(Icons.camera_alt_rounded, color: AppTheme.onPrimary, size: 28),
 //                             ),
 //                           ),
 //                         ],
@@ -2716,7 +2716,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
 //                                 height: 18,
 //                                 child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
 //                               )
-//                             : const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 16),
+//                             : Icon(Icons.camera_alt_rounded, color: AppTheme.onPrimary, size: 16),
 //                       ),
 //                     ),
 //                   ],
@@ -3145,7 +3145,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
 //       if (mounted) {
 //         ScaffoldMessenger.of(context).showSnackBar(
 //           SnackBar(
-//             content: Text('${widget.label} Recording Started', style: GoogleFonts.jetBrainsMono(fontSize: 12)),
+//             content: Text('${widget.label} Recording Started', style: AppTheme.mono(fontSize: 12)),
 //             backgroundColor: AppTheme.green,
 //           ),
 //         );
@@ -3505,7 +3505,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
 //                             ),
 //                             child: Text(
 //                               '${widget.label} (LIVE)',
-//                               style: GoogleFonts.jetBrainsMono(color: AppTheme.cyan, fontWeight: FontWeight.bold),
+//                               style: AppTheme.mono(color: AppTheme.cyan, fontWeight: FontWeight.bold),
 //                             ),
 //                           ),
 //                           ValueListenableBuilder<bool>(
@@ -3533,7 +3533,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
 //                                               valueListenable: _timerText,
 //                                               builder: (ctx, time, _) => Text(
 //                                                 'REC $time',
-//                                                 style: GoogleFonts.jetBrainsMono(
+//                                                 style: AppTheme.mono(
 //                                                     color: Colors.white, fontWeight: FontWeight.bold),
 //                                               ),
 //                                             ),
@@ -3551,7 +3551,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
 //                                           ),
 //                                           child: Text(
 //                                             'PAUSED',
-//                                             style: GoogleFonts.jetBrainsMono(
+//                                             style: AppTheme.mono(
 //                                                 color: Colors.black, fontWeight: FontWeight.bold),
 //                                           ),
 //                                         ),
@@ -3590,7 +3590,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
 //                                       height: 28,
 //                                       child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white),
 //                                     )
-//                                   : const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 28),
+//                                   : Icon(Icons.camera_alt_rounded, color: AppTheme.onPrimary, size: 28),
 //                             ),
 //                           ),
 //                         ],
@@ -3706,7 +3706,7 @@ Future<void> _registerSessionFiles(RecordSessionState s) async {
 //                                 height: 16,
 //                                 child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
 //                               )
-//                             : const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 16),
+//                             : Icon(Icons.camera_alt_rounded, color: AppTheme.onPrimary, size: 16),
 //                       ),
 //                     ),
 //                   ],

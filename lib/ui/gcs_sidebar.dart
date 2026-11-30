@@ -167,6 +167,12 @@ class _GcsScaffoldState extends State<GcsScaffold>
             onHorizontalDragEnd: (_) => _isDragging = false,
             child: Stack(
               children: [
+                // Navy canvas + wave backdrop behind every module screen.
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: GridPainter(color: AppTheme.borderDim),
+                  ),
+                ),
                 Column(
                   children: [
                     AnimatedContainer(
@@ -190,7 +196,13 @@ class _GcsScaffoldState extends State<GcsScaffold>
                   right: 0,
                   height: topBarHeight,
                   child: Container(
-                    color: AppTheme.bgPanel,
+                    decoration: BoxDecoration(
+                      color: AppTheme.bgPanel.withOpacity(0.96),
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(AppTheme.rLg),
+                      ),
+                      boxShadow: AppTheme.softShadow,
+                    ),
                     child: Column(
                       children: [
                         Expanded(
@@ -210,11 +222,13 @@ class _GcsScaffoldState extends State<GcsScaffold>
                                     children: [
                                       Text(
                                         widget.screenTitle,
-                                        style: GoogleFonts.barlowCondensed(
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTheme.display(
                                           fontSize: 18,
                                           fontWeight: FontWeight.w700,
                                           color: AppTheme.textHi,
-                                          letterSpacing: 0.5,
+                                          letterSpacing: 0.2,
                                         ),
                                       ),
                                       Row(
@@ -232,12 +246,13 @@ class _GcsScaffoldState extends State<GcsScaffold>
                                           const SizedBox(width: 5),
                                           Text(
                                             widget.screenCode,
-                                            style: GoogleFonts.jetBrainsMono(
-                                              fontSize: 9,
+                                            style: AppTheme.body(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
                                               color:
                                                   widget.accentColor ??
                                                   AppTheme.cyan,
-                                              letterSpacing: 1.5,
+                                              letterSpacing: 0.8,
                                             ),
                                           ),
                                         ],
@@ -250,6 +265,10 @@ class _GcsScaffoldState extends State<GcsScaffold>
 
                                 // The PIP Trigger Button
                                 IconButton(
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: AppTheme.bgRaised,
+                                    shape: const CircleBorder(),
+                                  ),
                                   icon: Icon(
                                     Icons.picture_in_picture_alt_rounded,
                                     color: AppTheme.cyan,
@@ -269,7 +288,7 @@ class _GcsScaffoldState extends State<GcsScaffold>
                           ),
                         ),
                         Container(
-                          height: 1,
+                          height: 0,
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: [
@@ -301,7 +320,9 @@ class _GcsScaffoldState extends State<GcsScaffold>
                     opacity: _fadeAnim,
                     child: GestureDetector(
                       onTap: _closeSidebar,
-                      child: Container(color: Colors.black54),
+                      child: Container(
+                        color: const Color(0xFF070C26).withOpacity(0.6),
+                      ),
                     ),
                   ),
                 AnimatedBuilder(
@@ -353,12 +374,13 @@ class _MenuButtonState extends State<_MenuButton> {
         duration: const Duration(milliseconds: 100),
         width: 44,
         height: 44,
-        margin: const EdgeInsets.all(2),
+        margin: const EdgeInsets.all(4),
         decoration: BoxDecoration(
           color: _pressed
-              ? widget.accent.withOpacity(0.12)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+              ? widget.accent.withOpacity(0.20)
+              : AppTheme.bgRaised.withOpacity(0.85),
+          shape: BoxShape.circle,
+          boxShadow: AppTheme.softShadow,
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -376,8 +398,8 @@ class _MenuButtonState extends State<_MenuButton> {
 
   Widget _bar(Color c, double w) => Container(
     width: w,
-    height: 1.5,
-    decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(1)),
+    height: 2,
+    decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2)),
   );
 }
 
@@ -408,7 +430,11 @@ class _SidebarPanel extends StatelessWidget {
       height: screenH,
       decoration: BoxDecoration(
         color: AppTheme.bgPanel,
-        border: Border(right: BorderSide(color: AppTheme.borderMid)),
+        borderRadius: const BorderRadius.horizontal(
+          right: Radius.circular(AppTheme.rXl),
+        ),
+        border: Border(right: BorderSide(color: AppTheme.borderDim)),
+        boxShadow: AppTheme.softShadow,
       ),
       child: Column(
         children: [
@@ -420,17 +446,21 @@ class _SidebarPanel extends StatelessWidget {
             child: Row(
               children: [
                 Container(
-                  width: 34,
-                  height: 34,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
-                    color: AppTheme.cyanFaint,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: AppTheme.cyan, width: 1),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [AppTheme.cyan, AppTheme.cyan.withOpacity(0.6)],
+                    ),
+                    borderRadius: BorderRadius.circular(AppTheme.rSm),
+                    boxShadow: AppTheme.glow(AppTheme.cyan, strength: 0.3),
                   ),
                   child: Icon(
                     Icons.precision_manufacturing_rounded,
-                    color: AppTheme.cyan,
-                    size: 18,
+                    color: AppTheme.onPrimary,
+                    size: 20,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -439,7 +469,7 @@ class _SidebarPanel extends StatelessWidget {
                   children: [
                     Text(
                       'VIVID GCS',
-                      style: GoogleFonts.barlowCondensed(
+                      style: AppTheme.display(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: AppTheme.textHi,
@@ -447,11 +477,11 @@ class _SidebarPanel extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'GROUND CONTROL SYSTEM',
-                      style: GoogleFonts.jetBrainsMono(
-                        fontSize: 7,
-                        color: AppTheme.cyan,
-                        letterSpacing: 1.5,
+                      'Ground Control System',
+                      style: AppTheme.body(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textMid,
                       ),
                     ),
                   ],
@@ -459,10 +489,18 @@ class _SidebarPanel extends StatelessWidget {
                 const Spacer(),
                 GestureDetector(
                   onTap: onClose,
-                  child: Icon(
-                    Icons.close_rounded,
-                    color: AppTheme.textMid,
-                    size: 18,
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: AppTheme.bgRaised,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.close_rounded,
+                      color: AppTheme.textMid,
+                      size: 18,
+                    ),
                   ),
                 ),
               ],
@@ -480,10 +518,11 @@ class _SidebarPanel extends StatelessWidget {
                   ),
                   child: Text(
                     'NAVIGATION',
-                    style: GoogleFonts.jetBrainsMono(
-                      fontSize: 8,
+                    style: AppTheme.body(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
                       color: AppTheme.textLo,
-                      letterSpacing: 2,
+                      letterSpacing: 1.4,
                     ),
                   ),
                 ),
@@ -572,17 +611,17 @@ class _SidebarPanel extends StatelessWidget {
                 PulseDot(color: AppTheme.green, size: 7),
                 const SizedBox(width: 8),
                 Text(
-                  'SYSTEM ONLINE',
-                  style: GoogleFonts.jetBrainsMono(
-                    fontSize: 9,
+                  'System online',
+                  style: AppTheme.body(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.green,
-                    letterSpacing: 1.5,
                   ),
                 ),
                 const Spacer(),
                 Text(
                   'v2.0',
-                  style: GoogleFonts.jetBrainsMono(
+                  style: AppTheme.body(
                     fontSize: 9,
                     color: AppTheme.textLo,
                   ),
@@ -630,35 +669,36 @@ class _NavItemState extends State<_NavItem> {
       onTapCancel: () => setState(() => _hover = false),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        margin: const EdgeInsets.only(bottom: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
           color: active
-              ? accent.withOpacity(0.10)
+              ? accent.withOpacity(0.12)
               : _hover
               ? AppTheme.bgRaised
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(AppTheme.rMd),
           border: active
-              ? Border.all(color: accent.withOpacity(0.25))
+              ? Border.all(color: accent.withOpacity(0.22))
               : Border.all(color: Colors.transparent),
         ),
         child: Row(
           children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 150),
-              width: 2.5,
-              height: 28,
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
-                color: active ? accent : Colors.transparent,
-                borderRadius: BorderRadius.circular(2),
+                color: active
+                    ? accent.withOpacity(0.18)
+                    : AppTheme.bgRaised.withOpacity(0.7),
+                borderRadius: BorderRadius.circular(AppTheme.rSm),
               ),
-            ),
-            const SizedBox(width: 12),
-            Icon(
-              widget.item.icon,
-              size: 18,
-              color: active ? accent : AppTheme.textMid,
+              child: Icon(
+                widget.item.icon,
+                size: 18,
+                color: active ? accent : AppTheme.textMid,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -667,19 +707,19 @@ class _NavItemState extends State<_NavItem> {
                 children: [
                   Text(
                     widget.item.label,
-                    style: GoogleFonts.barlowCondensed(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                    style: AppTheme.display(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                       color: active ? accent : AppTheme.textHi,
-                      letterSpacing: 0.5,
                     ),
                   ),
                   Text(
                     widget.item.sublabel,
-                    style: GoogleFonts.jetBrainsMono(
-                      fontSize: 8,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(
+                      fontSize: 10,
                       color: AppTheme.textLo,
-                      letterSpacing: 0.5,
                     ),
                   ),
                 ],
@@ -692,4 +732,4 @@ class _NavItemState extends State<_NavItem> {
       ),
     );
   }
-}
+}

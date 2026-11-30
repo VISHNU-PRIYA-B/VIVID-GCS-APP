@@ -188,19 +188,19 @@ class TaskShareService {
             children: [
               Icon(Icons.wifi_tethering_rounded, color: AppTheme.green),
               const SizedBox(width: 8),
-              Text('Wi-Fi Task Receiver', style: GoogleFonts.barlowCondensed(color: AppTheme.textHi)),
+              Text('Wi-Fi Task Receiver', style: AppTheme.display(color: AppTheme.textHi)),
             ],
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Listening on MK32 Local Network:', style: GoogleFonts.jetBrainsMono(fontSize: 11, color: AppTheme.textMid)),
+              Text('Listening on MK32 Local Network:', style: AppTheme.body(fontSize: 11, color: AppTheme.textMid)),
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: AppTheme.bgCard, borderRadius: BorderRadius.circular(6)),
-                child: Text('IP: $localIp\nPort: $p2pPort', style: GoogleFonts.jetBrainsMono(fontSize: 13, color: AppTheme.green, fontWeight: FontWeight.bold)),
+                decoration: BoxDecoration(color: AppTheme.bgCard, borderRadius: BorderRadius.circular(12)),
+                child: Text('IP: $localIp\nPort: $p2pPort', style: AppTheme.body(fontSize: 13, color: AppTheme.green, fontWeight: FontWeight.bold)),
               ),
               const SizedBox(height: 12),
               const Text('On Device A: Tap "Send via Wi-Fi" and enter this IP address.', style: TextStyle(fontSize: 11)),
@@ -285,4 +285,4 @@ class TaskShareService {
     await _server?.close(force: true);
     _server = null;
   }
-}
+}

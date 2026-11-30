@@ -104,7 +104,7 @@ Future<void> _openTask(Task task) async {
                       Expanded(
                         child: Text(
                           'ARCHIVED TASKS',
-                          style: GoogleFonts.barlowCondensed(
+                          style: AppTheme.display(
                             fontSize: 24,
                             fontWeight: FontWeight.w800,
                             color: AppTheme.textHi,
@@ -129,7 +129,7 @@ Future<void> _openTask(Task task) async {
                             padding: EdgeInsets.all(pad),
                             child: Text(
                               'No archived tasks',
-                              style: GoogleFonts.jetBrainsMono(
+                              style: AppTheme.body(
                                 fontSize: 12,
                                 color: AppTheme.textMid,
                               ),
@@ -151,11 +151,7 @@ Future<void> _openTask(Task task) async {
                             itemBuilder: (context, index) {
                               final task = _tasks[index];
                               return Container(
-                                decoration: BoxDecoration(
-                                  color: AppTheme.bgCard,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: AppTheme.borderMid),
-                                ),
+                                decoration: AppTheme.card(radius: AppTheme.rXl),
                                 child: ListTile(
                                   onTap: () => _openTask(task),
                               contentPadding: const EdgeInsets.symmetric(
@@ -168,7 +164,7 @@ Future<void> _openTask(Task task) async {
                                   ),
                                   title: Text(
                                     task.buildingName,
-                                    style: GoogleFonts.barlowCondensed(
+                                    style: AppTheme.display(
                                       fontSize: 17,
                                       fontWeight: FontWeight.w700,
                                       color: AppTheme.textHi,
@@ -176,7 +172,7 @@ Future<void> _openTask(Task task) async {
                                   ),
                                   subtitle: Text(
                                     '#${task.id.toString().padLeft(4, '0')} · ${task.status}',
-                                    style: GoogleFonts.jetBrainsMono(
+                                    style: AppTheme.body(
                                       fontSize: 10,
                                       color: AppTheme.textMid,
                                     ),

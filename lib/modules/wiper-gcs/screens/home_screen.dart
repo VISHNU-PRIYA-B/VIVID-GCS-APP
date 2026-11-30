@@ -810,12 +810,8 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 8),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppTheme.bgCard,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppTheme.borderDim),
-          ),
+          padding: const EdgeInsets.all(12),
+          decoration: AppTheme.card(radius: AppTheme.rLg),
           child: singleLine
               ? FittedBox(
                   fit: BoxFit.scaleDown,
@@ -824,13 +820,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       for (int i = 0; i < tiles.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 20),
+                        if (i > 0) const SizedBox(width: 10),
                         tiles[i],
                       ],
                     ],
                   ),
                 )
-              : Wrap(spacing: 20, runSpacing: 16, children: tiles),
+              : Wrap(spacing: 10, runSpacing: 10, children: tiles),
         ),
       ],
     );
@@ -860,12 +856,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // Camera box — same outline style as the map box
     final camBox = Container(
-  padding: const EdgeInsets.all(8),
-  decoration: BoxDecoration(
-    color: AppTheme.bgCard,
-    borderRadius: BorderRadius.circular(10),
-    border: Border.all(color: AppTheme.borderDim),
-  ),
+  padding: const EdgeInsets.all(6),
+  decoration: AppTheme.card(radius: AppTheme.rLg),
   clipBehavior: Clip.antiAlias,
   child: Stack(
     children: [
@@ -876,7 +868,7 @@ class _HomeScreenState extends State<HomeScreen> {
         bottom: 8,
         right: 8,
         child: Material(
-          color: Colors.black.withOpacity(0.45),
+          color: AppTheme.bg.withOpacity(0.7),
           shape: const CircleBorder(),
           child: IconButton(
             tooltip: _showCamB ? 'Switch to Camera A' : 'Switch to Camera B',
@@ -897,11 +889,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // Map box — content is scaled down so nothing gets clipped
   final mapBox = Container(
     width: double.infinity,
-    decoration: BoxDecoration(
-      color: AppTheme.bgCard,
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: AppTheme.borderDim),
-    ),
+    decoration: AppTheme.card(radius: AppTheme.rLg),
     clipBehavior: Clip.antiAlias,
     child: MediaQuery(
       data: MediaQuery.of(context).copyWith(
@@ -936,7 +924,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final pad = AppTheme.screenPad(context);
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Colors.transparent,
       body: AnimatedBuilder(
         animation: _telemetry,
         builder: (context, _) {
@@ -965,21 +953,21 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 5),
                 _groupBox(
                   'Stabilization',
-                  AppTheme.cyan,
+                  AppTheme.tele,
                   [
                     InnerTeleTile(
                       label: 'CHAMBER A',
                       value: _formatCompact(t.chamberA),
                       unit: 'HPa',
                       icon: Icons.compress_rounded,
-                      color: AppTheme.cyan,
+                      color: AppTheme.tele,
                     ),
                     InnerTeleTile(
                       label: 'CHAMBER B',
                       value: _formatCompact(t.chamberB),
                       unit: 'HPa',
                       icon: Icons.compress_rounded,
-                      color: AppTheme.cyan,
+                      color: AppTheme.tele,
                     ),
                     InnerTeleTile(
                       label: 'THRUST 1',
@@ -1028,31 +1016,31 @@ class _HomeScreenState extends State<HomeScreen> {
                             label: 'BRUSH 1',
                             status: t.brush1 ? 'RUN' : 'OFF',
                             icon: Icons.change_circle_outlined,
-                            color: t.brush1 ? AppTheme.cyan : AppTheme.textHi,
+                            color: t.brush1 ? AppTheme.tele : AppTheme.textHi,
                           ),
                           InnerStatusTile(
                             label: 'BRUSH 2',
                             status: t.brush2 ? 'RUN' : 'OFF',
                             icon: Icons.change_circle_outlined,
-                            color: t.brush2 ? AppTheme.cyan : AppTheme.textHi,
+                            color: t.brush2 ? AppTheme.tele : AppTheme.textHi,
                           ),
                           InnerStatusTile(
                             label: 'WIPER 1',
                             status: t.wiper1 ? 'RUN' : 'OFF',
                             icon: Icons.change_circle_outlined,
-                            color: t.wiper1 ? AppTheme.cyan : AppTheme.textHi,
+                            color: t.wiper1 ? AppTheme.tele : AppTheme.textHi,
                           ),
                           InnerStatusTile(
                             label: 'WIPER 2',
                             status: t.wiper2 ? 'RUN' : 'OFF',
                             icon: Icons.change_circle_outlined,
-                            color: t.wiper2 ? AppTheme.cyan : AppTheme.textHi,
+                            color: t.wiper2 ? AppTheme.tele : AppTheme.textHi,
                           ),
                           InnerStatusTile(
                             label: 'PUMP',
                             status: t.pump ? 'RUN' : 'OFF',
                             icon: Icons.water_rounded,
-                            color: t.pump ? AppTheme.cyan : AppTheme.textHi,
+                            color: t.pump ? AppTheme.tele : AppTheme.textHi,
                           ),
                         ],
                       ),
@@ -1069,7 +1057,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             value: t.waterUsed.toStringAsFixed(1),
                             unit: 'L',
                             icon: Icons.water_drop_rounded,
-                            color: AppTheme.cyan,
+                            color: AppTheme.tele,
                           ),
                           InnerTeleTile(
                             label: 'AREA CLEANED',
@@ -1102,4 +1090,4 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-}
+}

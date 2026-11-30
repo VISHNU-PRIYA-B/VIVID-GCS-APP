@@ -12,6 +12,7 @@ import 'package:vivid_mapping_sandbox/core/db/isar_service.dart';
 import 'package:vivid_mapping_sandbox/core/utils/device_id.dart';
 import 'package:vivid_mapping_sandbox/shared/bot_select.dart';
 import 'package:vivid_mapping_sandbox/shared/login.dart';
+import 'package:vivid_mapping_sandbox/ui/app_theme.dart';
 
 import 'modules/wiper-gcs/widgets/camera_view.dart';
 import 'modules/wiper-gcs/widgets/exo_stream_view.dart';
@@ -65,6 +66,8 @@ void main() async {
 
     final prefs = await SharedPreferences.getInstance();
     final bool isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
+    // Restore the user's selected UI theme before the first frame.
+    AppTheme.restore(prefs);
 
     if (Platform.isAndroid || Platform.isIOS) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
@@ -121,13 +124,18 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
+    // Rebuild the Material theme when the user picks a new UI theme.
+    return ValueListenableBuilder<String>(
+      valueListenable: AppTheme.themeId,
+      builder: (context, _, __) => _buildApp(context),
+    );
+  }
+
+  Widget _buildApp(BuildContext context) {
     return MaterialApp(
       title: 'Vivid GCS v2',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: Colors.black,
-      ),
+      theme: AppTheme.themeData,
       builder: (context, child) {
         final size = MediaQuery.of(context).size;
         final isPip = size.height < 350;
@@ -164,7 +172,17 @@ class _MyAppState extends State<MyApp> {
                               Positioned(
                                 top: 8,
                                 right: 8,
-                                child: Row(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black54,
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
                                     const Icon(
                                       Icons.circle,
@@ -183,6 +201,7 @@ class _MyAppState extends State<MyApp> {
                                     ),
                                   ],
                                 ),
+                                ),
                               ),
 
                             Positioned(
@@ -194,13 +213,13 @@ class _MyAppState extends State<MyApp> {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.black54,
-                                  borderRadius: BorderRadius.circular(4),
+                                  color: const Color(0xCC0E1640),
+                                  borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: const Text(
                                   'WIPER ACTIVE',
                                   style: TextStyle(
-                                    color: Colors.cyan,
+                                    color: Color(0xFF38C8F2),
                                     fontSize: 9,
                                     fontFamily: 'monospace',
                                     fontWeight: FontWeight.bold,
@@ -238,12 +257,16 @@ class _MyAppState extends State<MyApp> {
                               ),
                           ],
                         )
-                      : const Center(
-                          child: Text(
+                      : Container(
+                          decoration: BoxDecoration(
+                            gradient: AppTheme.canvasGradient,
+                          ),
+                          alignment: Alignment.center,
+                          child: const Text(
                             'VIVID GCS\nSTANDBY',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: Colors.cyan,
+                              color: Color(0xFF38C8F2),
                               fontSize: 12,
                               fontFamily: 'monospace',
                             ),

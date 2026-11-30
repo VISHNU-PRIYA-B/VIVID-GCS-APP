@@ -75,7 +75,7 @@ class _LinkSetupScreenState extends State<LinkSetupScreen> {
       SnackBar(
         content: Text(
           'Hardware Locked: $name @ $_currentBaud',
-          style: GoogleFonts.jetBrainsMono(fontSize: 12),
+          style: AppTheme.body(fontSize: 12),
         ),
         backgroundColor: AppTheme.green.withOpacity(0.9),
         behavior: SnackBarBehavior.floating,
@@ -90,7 +90,10 @@ class _LinkSetupScreenState extends State<LinkSetupScreen> {
       SnackBar(
         content: Text(
           'Hardware Unlinked. Defaulting to UDP.',
-          style: GoogleFonts.jetBrainsMono(fontSize: 12, color: AppTheme.bg),
+          style: AppTheme.body(
+            fontSize: 12,
+            color: AppTheme.on(AppTheme.amber),
+          ),
         ),
         backgroundColor: AppTheme.amber,
         behavior: SnackBarBehavior.floating,
@@ -152,7 +155,7 @@ class _LinkSetupScreenState extends State<LinkSetupScreen> {
                       children: [
                         Text(
                           'HARDWARE LINK',
-                          style: GoogleFonts.jetBrainsMono(
+                          style: AppTheme.body(
                             fontSize: 10,
                             color: AppTheme.textLo,
                             letterSpacing: 2,
@@ -160,7 +163,7 @@ class _LinkSetupScreenState extends State<LinkSetupScreen> {
                         ),
                         Text(
                           'USB UART Configuration',
-                          style: GoogleFonts.barlowCondensed(
+                          style: AppTheme.display(
                             fontSize: 32,
                             fontWeight: FontWeight.w800,
                             color: AppTheme.textHi,
@@ -182,7 +185,7 @@ class _LinkSetupScreenState extends State<LinkSetupScreen> {
                 if (activeName != null) ...[
                   Text(
                     'ACTIVE CONNECTION',
-                    style: GoogleFonts.jetBrainsMono(
+                    style: AppTheme.body(
                       fontSize: 10,
                       color: AppTheme.green,
                       letterSpacing: 1.5,
@@ -193,7 +196,7 @@ class _LinkSetupScreenState extends State<LinkSetupScreen> {
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: AppTheme.green.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: AppTheme.green.withOpacity(0.4),
                       ),
@@ -205,7 +208,7 @@ class _LinkSetupScreenState extends State<LinkSetupScreen> {
                           height: 40,
                           decoration: BoxDecoration(
                             color: AppTheme.green.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: BorderRadius.circular(12),
                           ),
                           // child: const Icon(
                           child: Icon(Icons.usb_rounded, color: AppTheme.green),
@@ -217,7 +220,7 @@ class _LinkSetupScreenState extends State<LinkSetupScreen> {
                             children: [
                               Text(
                                 activeName,
-                                style: GoogleFonts.barlowCondensed(
+                                style: AppTheme.display(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w700,
                                   color: AppTheme.green,
@@ -227,7 +230,7 @@ class _LinkSetupScreenState extends State<LinkSetupScreen> {
                               const SizedBox(height: 2),
                               Text(
                                 'LOCKED @ ${LinkManager.selectedBaudRate} BAUD',
-                                style: GoogleFonts.jetBrainsMono(
+                                style: AppTheme.body(
                                   fontSize: 10,
                                   color: AppTheme.green,
                                 ),
@@ -250,7 +253,7 @@ class _LinkSetupScreenState extends State<LinkSetupScreen> {
                 // ── BAUD RATE TOGGLES ──
                 Text(
                   'SELECT BAUD RATE',
-                  style: GoogleFonts.jetBrainsMono(
+                  style: AppTheme.body(
                     fontSize: 10,
                     color: AppTheme.textMid,
                   ),
@@ -288,7 +291,7 @@ class _LinkSetupScreenState extends State<LinkSetupScreen> {
                 // ── DEVICE LIST ──
                 Text(
                   'AVAILABLE HARDWARE',
-                  style: GoogleFonts.jetBrainsMono(
+                  style: AppTheme.body(
                     fontSize: 10,
                     color: AppTheme.textMid,
                   ),
@@ -301,7 +304,7 @@ class _LinkSetupScreenState extends State<LinkSetupScreen> {
                             _isScanning
                                 ? 'Scanning Ports...'
                                 : 'NO DEVICES DETECTED',
-                            style: GoogleFonts.jetBrainsMono(
+                            style: AppTheme.body(
                               fontSize: 12,
                               color: AppTheme.textLo,
                             ),
@@ -363,14 +366,14 @@ class _BaudToggle extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
           color: active ? AppTheme.cyan.withOpacity(0.15) : AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: active ? AppTheme.cyan : AppTheme.borderDim,
           ),
         ),
         child: Text(
           '$baud',
-          style: GoogleFonts.jetBrainsMono(
+          style: AppTheme.body(
             fontSize: 12,
             fontWeight: active ? FontWeight.w700 : FontWeight.w400,
             color: active ? AppTheme.cyan : AppTheme.textMid,
@@ -399,7 +402,7 @@ class _DeviceTile extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: isLocked ? AppTheme.bgCard.withOpacity(0.5) : AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: isLocked
               ? AppTheme.borderDim.withOpacity(0.2)
@@ -415,7 +418,7 @@ class _DeviceTile extends StatelessWidget {
               color: isLocked
                   ? AppTheme.textLo.withOpacity(0.1)
                   : AppTheme.cyan.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               Icons.usb_rounded,
@@ -429,7 +432,7 @@ class _DeviceTile extends StatelessWidget {
               children: [
                 Text(
                   name,
-                  style: GoogleFonts.barlowCondensed(
+                  style: AppTheme.display(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
                     color: isLocked ? AppTheme.textLo : AppTheme.textHi,
@@ -437,7 +440,7 @@ class _DeviceTile extends StatelessWidget {
                 ),
                 Text(
                   subName,
-                  style: GoogleFonts.jetBrainsMono(
+                  style: AppTheme.body(
                     fontSize: 10,
                     color: AppTheme.textMid,
                   ),
@@ -454,4 +457,4 @@ class _DeviceTile extends StatelessWidget {
       ),
     );
   }
-}
+}

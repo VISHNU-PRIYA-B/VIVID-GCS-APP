@@ -67,7 +67,7 @@ class _SignupScreenState extends State<SignupScreen> {
                 // ── Header ─────────────────────────────────────────────────
                 Text(
                   'NEW OPERATOR',
-                  style: GoogleFonts.barlowCondensed(
+                  style: AppTheme.display(
                     fontSize: 30,
                     fontWeight: FontWeight.w800,
                     color: AppTheme.textHi,
@@ -76,7 +76,7 @@ class _SignupScreenState extends State<SignupScreen> {
                 ),
                 Text(
                   'Create your operator credentials',
-                  style: GoogleFonts.jetBrainsMono(
+                  style: AppTheme.body(
                     fontSize: 10,
                     color: AppTheme.textMid,
                     letterSpacing: 1,
@@ -87,11 +87,7 @@ class _SignupScreenState extends State<SignupScreen> {
                 // ── Form ───────────────────────────────────────────────────
                 Container(
                   padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppTheme.bgCard,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.borderMid),
-                  ),
+                  decoration: AppTheme.card(radius: AppTheme.rXl),
                   child: Form(
                     key: _formKey,
                     child: Column(
@@ -206,14 +202,14 @@ class _SignupScreenState extends State<SignupScreen> {
                                 children: [
                                   TextSpan(
                                     text: 'Have an account?  ',
-                                    style: GoogleFonts.jetBrainsMono(
+                                    style: AppTheme.body(
                                       fontSize: 11,
                                       color: AppTheme.textMid,
                                     ),
                                   ),
                                   TextSpan(
                                     text: 'SIGN IN',
-                                    style: GoogleFonts.jetBrainsMono(
+                                    style: AppTheme.body(
                                       fontSize: 11,
                                       color: AppTheme.cyan,
                                       fontWeight: FontWeight.w700,
@@ -245,4 +241,4 @@ class _SignupScreenState extends State<SignupScreen> {
       onTap: () => Navigator.pop(ctx),
     ),
   ];
-}
+}

@@ -17,9 +17,9 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final pad = AppTheme.screenPad(context);
 
-    return ValueListenableBuilder<bool>(
-      valueListenable: AppTheme.isLightMode,
-      builder: (context, isLight, _) {
+    return ValueListenableBuilder<String>(
+      valueListenable: AppTheme.themeId,
+      builder: (context, _, __) {
         return Scaffold(
           backgroundColor: AppTheme.bg,
           body: Stack(
@@ -53,7 +53,7 @@ class SettingsScreen extends StatelessWidget {
                           const SizedBox(width: 8),
                           Text(
                             'SYSTEM SETTINGS',
-                            style: GoogleFonts.barlowCondensed(
+                            style: AppTheme.display(
                               fontSize: 24,
                               fontWeight: FontWeight.w800,
                               color: AppTheme.textHi,
@@ -88,7 +88,7 @@ class SettingsScreen extends StatelessWidget {
                           //   onPressed: () async {
                           //     ScaffoldMessenger.of(context).showSnackBar(
                           //       SnackBar(
-                          //         content: Text('Generating CSV...', style: GoogleFonts.jetBrainsMono(fontSize: 12)),
+                          //         content: Text('Generating CSV...', style: AppTheme.mono(fontSize: 12)),
                           //         backgroundColor: AppTheme.amber,
                           //       ),
                           //     );
@@ -109,7 +109,7 @@ class SettingsScreen extends StatelessWidget {
                                   SnackBar(
                                     content: Text(
                                       'No telemetry recorded yet. Open the telemetry screen first.',
-                                      style: GoogleFonts.jetBrainsMono(fontSize: 12),
+                                      style: AppTheme.body(fontSize: 12),
                                     ),
                                     backgroundColor: AppTheme.amber,
                                   ),
@@ -135,11 +135,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.borderMid),
-      ),
+      decoration: AppTheme.card(radius: AppTheme.rXl),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
@@ -149,7 +145,7 @@ class SettingsScreen extends StatelessWidget {
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             color: AppTheme.amber.withOpacity(0.10),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppTheme.amber.withOpacity(0.3)),
           ),
           child: Icon(
@@ -160,7 +156,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         title: Text(
           'Archived Tasks',
-          style: GoogleFonts.barlowCondensed(
+          style: AppTheme.display(
             fontSize: 18,
             fontWeight: FontWeight.w700,
             color: AppTheme.textHi,
@@ -169,7 +165,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         subtitle: Text(
           'View or restore archived task data',
-          style: GoogleFonts.jetBrainsMono(
+          style: AppTheme.body(
             fontSize: 10,
             color: AppTheme.textMid,
           ),
@@ -187,141 +183,60 @@ class SettingsScreen extends StatelessWidget {
 class _ThemeSettingTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: AppTheme.isLightMode,
-      builder: (context, isLight, _) {
+    return ValueListenableBuilder<String>(
+      valueListenable: AppTheme.themeId,
+      builder: (context, _, __) {
+        final spec = AppTheme.spec;
         return Container(
-          decoration: BoxDecoration(
-            color: AppTheme.bgCard,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppTheme.borderMid),
-          ),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 12,
-            ),
-            leading: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppTheme.cyanFaint,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.cyan.withOpacity(0.3)),
-              ),
-              child: Icon(
-                isLight ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                color: AppTheme.cyan,
-                size: 20,
-              ),
-            ),
-            title: Text(
-              'UI Theme',
-              style: GoogleFonts.barlowCondensed(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.textHi,
-                letterSpacing: 0.5,
-              ),
-            ),
-            subtitle: Text(
-              'Toggle application color mode',
-              style: GoogleFonts.jetBrainsMono(
-                fontSize: 10,
-                color: AppTheme.textMid,
-              ),
-            ),
-            // The Popup Menu (Floating widget)
-            trailing: PopupMenuButton<bool>(
-              initialValue: isLight,
-              tooltip: 'Select Theme',
-              color: AppTheme.bgPanel,
-              offset: const Offset(0, 40),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-                side: BorderSide(color: AppTheme.borderMid),
-              ),
-              onSelected: (bool isLightSelected) {
-                AppTheme.isLightMode.value = isLightSelected;
-              },
-              itemBuilder: (BuildContext context) => <PopupMenuEntry<bool>>[
-                PopupMenuItem<bool>(
-                  value: false,
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.dark_mode_rounded,
-                        size: 16,
-                        color: !isLight ? AppTheme.cyan : AppTheme.textMid,
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        'Dark Mode',
-                        style: GoogleFonts.jetBrainsMono(
-                          fontSize: 12,
-                          fontWeight: !isLight
-                              ? FontWeight.w700
-                              : FontWeight.normal,
-                          color: !isLight ? AppTheme.cyan : AppTheme.textHi,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                PopupMenuItem<bool>(
-                  value: true,
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.light_mode_rounded,
-                        size: 16,
-                        color: isLight ? AppTheme.cyan : AppTheme.textMid,
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        'Light Mode',
-                        style: GoogleFonts.jetBrainsMono(
-                          fontSize: 12,
-                          fontWeight: isLight
-                              ? FontWeight.w700
-                              : FontWeight.normal,
-                          color: isLight ? AppTheme.cyan : AppTheme.textHi,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTheme.bgPanel,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: AppTheme.borderDim),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      isLight ? 'LIGHT' : 'DARK',
-                      style: GoogleFonts.jetBrainsMono(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textHi,
-                      ),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          decoration: AppTheme.card(radius: AppTheme.rXl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.cyanFaint,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppTheme.cyan.withOpacity(0.3)),
                     ),
-                    const SizedBox(width: 6),
-                    Icon(
-                      Icons.arrow_drop_down_rounded,
-                      size: 16,
-                      color: AppTheme.textMid,
+                    child: Icon(
+                      Icons.palette_outlined,
+                      color: AppTheme.cyan,
+                      size: 20,
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'UI Theme',
+                          style: AppTheme.display(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.textHi,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        Text(
+                          'Current: ${spec.name} · applies instantly and is remembered',
+                          style: AppTheme.body(
+                            fontSize: 11,
+                            color: AppTheme.textMid,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ),
+              const SizedBox(height: 16),
+              const GcsThemeSelector(),
+            ],
           ),
         );
       },
@@ -404,7 +319,7 @@ class _ThemeSettingTile extends StatelessWidget {
 //                           const SizedBox(width: 8),
 //                           Text(
 //                             'SYSTEM SETTINGS',
-//                             style: GoogleFonts.barlowCondensed(
+//                             style: AppTheme.display(
 //                               fontSize: 24,
 //                               fontWeight: FontWeight.w800,
 //                               color: AppTheme.textHi,
@@ -474,7 +389,7 @@ class _ThemeSettingTile extends StatelessWidget {
 //         ),
 //         title: Text(
 //           'Archived Tasks',
-//           style: GoogleFonts.barlowCondensed(
+//           style: AppTheme.display(
 //             fontSize: 18,
 //             fontWeight: FontWeight.w700,
 //             color: AppTheme.textHi,
@@ -483,7 +398,7 @@ class _ThemeSettingTile extends StatelessWidget {
 //         ),
 //         subtitle: Text(
 //           'View or restore archived task data',
-//           style: GoogleFonts.jetBrainsMono(
+//           style: AppTheme.mono(
 //             fontSize: 10,
 //             color: AppTheme.textMid,
 //           ),
@@ -530,7 +445,7 @@ class _ThemeSettingTile extends StatelessWidget {
 //             ),
 //             title: Text(
 //               'UI Theme',
-//               style: GoogleFonts.barlowCondensed(
+//               style: AppTheme.display(
 //                 fontSize: 18,
 //                 fontWeight: FontWeight.w700,
 //                 color: AppTheme.textHi,
@@ -539,7 +454,7 @@ class _ThemeSettingTile extends StatelessWidget {
 //             ),
 //             subtitle: Text(
 //               'Toggle application color mode',
-//               style: GoogleFonts.jetBrainsMono(
+//               style: AppTheme.mono(
 //                 fontSize: 10,
 //                 color: AppTheme.textMid,
 //               ),
@@ -570,7 +485,7 @@ class _ThemeSettingTile extends StatelessWidget {
 //                       const SizedBox(width: 12),
 //                       Text(
 //                         'Dark Mode',
-//                         style: GoogleFonts.jetBrainsMono(
+//                         style: AppTheme.mono(
 //                           fontSize: 12,
 //                           fontWeight: !isLight
 //                               ? FontWeight.w700
@@ -593,7 +508,7 @@ class _ThemeSettingTile extends StatelessWidget {
 //                       const SizedBox(width: 12),
 //                       Text(
 //                         'Light Mode',
-//                         style: GoogleFonts.jetBrainsMono(
+//                         style: AppTheme.mono(
 //                           fontSize: 12,
 //                           fontWeight: isLight
 //                               ? FontWeight.w700
@@ -620,7 +535,7 @@ class _ThemeSettingTile extends StatelessWidget {
 //                   children: [
 //                     Text(
 //                       isLight ? 'LIGHT' : 'DARK',
-//                       style: GoogleFonts.jetBrainsMono(
+//                       style: AppTheme.mono(
 //                         fontSize: 11,
 //                         fontWeight: FontWeight.w700,
 //                         color: AppTheme.textHi,

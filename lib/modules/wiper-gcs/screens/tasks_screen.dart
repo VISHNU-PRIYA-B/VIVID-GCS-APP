@@ -43,7 +43,7 @@
 //         SnackBar(
 //           content: Text(
 //             'Syncing with Master DB...',
-//             style: GoogleFonts.jetBrainsMono(fontSize: 12),
+//             style: AppTheme.mono(fontSize: 12),
 //           ),
 //           backgroundColor: AppTheme.bgCard,
 //           duration: const Duration(seconds: 1),
@@ -62,7 +62,7 @@
 //           SnackBar(
 //             content: Text(
 //               success ? 'Sync Successful!' : 'Sync Failed or No New Data.',
-//               style: GoogleFonts.jetBrainsMono(
+//               style: AppTheme.mono(
 //                 fontSize: 12,
 //                 color: Colors.white,
 //               ),
@@ -153,7 +153,7 @@
 //       SnackBar(
 //         content: Text(
 //           msg,
-//           style: GoogleFonts.jetBrainsMono(
+//           style: AppTheme.mono(
 //             fontSize: 12,
 //             color: AppTheme.textHi,
 //           ),
@@ -247,7 +247,7 @@
 //                 const SizedBox(width: 5),
 //                 Text(
 //                   'SYNC',
-//                   style: GoogleFonts.jetBrainsMono(
+//                   style: AppTheme.mono(
 //                     fontSize: 10,
 //                     color: AppTheme.cyan,
 //                     fontWeight: FontWeight.w700,
@@ -281,7 +281,7 @@
 //                 const SizedBox(width: 5),
 //                 Text(
 //                   'NEW',
-//                   style: GoogleFonts.jetBrainsMono(
+//                   style: AppTheme.mono(
 //                     fontSize: 10,
 //                     color: AppTheme.cyan,
 //                     fontWeight: FontWeight.w700,
@@ -328,7 +328,7 @@
 //           const SizedBox(height: 18),
 //           Text(
 //             'NO TASKS FOUND',
-//             style: GoogleFonts.barlowCondensed(
+//             style: AppTheme.display(
 //               fontSize: 20,
 //               fontWeight: FontWeight.w700,
 //               color: AppTheme.textMid,
@@ -338,7 +338,7 @@
 //           const SizedBox(height: 6),
 //           Text(
 //             'Create a task to begin a cleaning operation',
-//             style: GoogleFonts.jetBrainsMono(
+//             style: AppTheme.mono(
 //               fontSize: 10,
 //               color: AppTheme.textLo,
 //             ),
@@ -404,7 +404,7 @@
 //                         const SizedBox(height: 16),
 //                         Text(
 //                           'LOADING MISSION...',
-//                           style: GoogleFonts.jetBrainsMono(
+//                           style: AppTheme.mono(
 //                             fontSize: 11,
 //                             color: AppTheme.cyan,
 //                             letterSpacing: 1.5,
@@ -452,7 +452,7 @@
 //         backgroundColor: AppTheme.bgPanel,
 //         title: Text(
 //           'Delete Task',
-//           style: GoogleFonts.barlowCondensed(
+//           style: AppTheme.display(
 //             fontSize: 18,
 //             fontWeight: FontWeight.w700,
 //             color: AppTheme.textHi,
@@ -460,7 +460,7 @@
 //         ),
 //         content: Text(
 //           'Delete "${task.buildingName}"?\nThis cannot be undone.',
-//           style: GoogleFonts.jetBrainsMono(
+//           style: AppTheme.mono(
 //             fontSize: 12,
 //             color: AppTheme.textMid,
 //           ),
@@ -470,7 +470,7 @@
 //             onPressed: () => Navigator.pop(ctx),
 //             child: Text(
 //               'CANCEL',
-//               style: GoogleFonts.jetBrainsMono(
+//               style: AppTheme.mono(
 //                 fontSize: 11,
 //                 color: AppTheme.textMid,
 //               ),
@@ -483,7 +483,7 @@
 //             },
 //             child: Text(
 //               'DELETE',
-//               style: GoogleFonts.jetBrainsMono(
+//               style: AppTheme.mono(
 //                 fontSize: 11,
 //                 fontWeight: FontWeight.w700,
 //                 color: AppTheme.red,
@@ -625,7 +625,7 @@
 //     children: [
 //       Text(
 //         widget.task.buildingName ?? 'Unknown Building',
-//         style: GoogleFonts.barlowCondensed(
+//         style: AppTheme.display(
 //           fontSize: 16,
 //           fontWeight: FontWeight.w700,
 //           color: AppTheme.textHi,
@@ -635,7 +635,7 @@
 //       ),
 //       Text(
 //         '#${widget.task.id.toString().padLeft(4, '0')}',
-//         style: GoogleFonts.jetBrainsMono(
+//         style: AppTheme.mono(
 //           fontSize: 9,
 //           color: accent,
 //           letterSpacing: 1,
@@ -658,7 +658,7 @@
 //         const SizedBox(width: 4),
 //         Text(
 //           widget.isActive ? 'ACTIVE' : 'IDLE',
-//           style: GoogleFonts.jetBrainsMono(
+//           style: AppTheme.mono(
 //             fontSize: 8,
 //             fontWeight: FontWeight.w700,
 //             color: accent,
@@ -675,14 +675,14 @@
 //       const SizedBox(width: 4),
 //       Text(
 //         '${widget.task.buildingHeight} m',
-//         style: GoogleFonts.jetBrainsMono(fontSize: 10, color: AppTheme.textMid),
+//         style: AppTheme.mono(fontSize: 10, color: AppTheme.textMid),
 //       ),
 //       const SizedBox(width: 14),
 //       Icon(Icons.square_foot_rounded, size: 11, color: AppTheme.textLo),
 //       const SizedBox(width: 4),
 //       Text(
 //         '${widget.task.surfaceArea} m²',
-//         style: GoogleFonts.jetBrainsMono(fontSize: 10, color: AppTheme.textMid),
+//         style: AppTheme.mono(fontSize: 10, color: AppTheme.textMid),
 //       ),
 //     ],
 //   );
@@ -723,7 +723,7 @@
 //             const SizedBox(width: 6),
 //             Text(
 //               widget.isActive ? 'PAUSE' : 'START',
-//               style: GoogleFonts.jetBrainsMono(
+//               style: AppTheme.mono(
 //                 fontSize: 9,
 //                 fontWeight: FontWeight.w700,
 //                 color: disabled
@@ -744,7 +744,7 @@
 //         SnackBar(
 //           content: Text(
 //             'Fetching live data & Generating PDF...',
-//             style: GoogleFonts.jetBrainsMono(
+//             style: AppTheme.mono(
 //               fontSize: 12,
 //               color: AppTheme.textHi,
 //             ),
@@ -771,7 +771,7 @@
 //             SnackBar(
 //               content: Text(
 //                 'Failed to generate report',
-//                 style: GoogleFonts.jetBrainsMono(
+//                 style: AppTheme.mono(
 //                   fontSize: 12,
 //                   color: Colors.white,
 //                 ),
@@ -853,6 +853,7 @@ import 'package:vivid_mapping_sandbox/core/models/mission.dart';
 import 'package:vivid_mapping_sandbox/core/models/task.dart';
 import 'package:vivid_mapping_sandbox/core/services/report_service.dart';
 import 'package:vivid_mapping_sandbox/core/services/sync_manager.dart';
+import 'package:vivid_mapping_sandbox/modules/cleaning_calculator/screens/cleaning_calculator_screen.dart' show CleaningCalculatorScreen;
 import 'package:vivid_mapping_sandbox/ui/app_theme.dart';
 import 'package:vivid_mapping_sandbox/ui/gcs_sidebar.dart';
 import 'package:vivid_mapping_sandbox/ui/gcs_widgets.dart';
@@ -909,7 +910,7 @@ class _TasksScreenState extends State<TasksScreen> {
         SnackBar(
           content: Text(
             'Syncing with Master DB...',
-            style: GoogleFonts.jetBrainsMono(fontSize: 12),
+            style: AppTheme.body(fontSize: 12),
           ),
           backgroundColor: AppTheme.bgCard,
           duration: const Duration(seconds: 1),
@@ -928,7 +929,7 @@ class _TasksScreenState extends State<TasksScreen> {
           SnackBar(
             content: Text(
               success ? 'Sync Successful!' : 'Sync Failed or No New Data.',
-              style: GoogleFonts.jetBrainsMono(
+              style: AppTheme.body(
                 fontSize: 12,
                 color: Colors.white,
               ),
@@ -955,7 +956,7 @@ class _TasksScreenState extends State<TasksScreen> {
               leading: Icon(Icons.file_download_outlined, color: AppTheme.cyan),
               title: Text(
                 'Import Received Task File',
-                style: GoogleFonts.jetBrainsMono(color: AppTheme.textHi),
+                style: AppTheme.body(color: AppTheme.textHi),
               ),
               subtitle: const Text(
                 'Scan Downloads & Bluetooth folder for .vgcs files',
@@ -972,7 +973,7 @@ class _TasksScreenState extends State<TasksScreen> {
               ),
               title: Text(
                 'Receive via Local Wi-Fi / Hotspot',
-                style: GoogleFonts.jetBrainsMono(color: AppTheme.textHi),
+                style: AppTheme.body(color: AppTheme.textHi),
               ),
               subtitle: const Text(
                 'Listen for direct transmission from Device A',
@@ -1066,7 +1067,7 @@ class _TasksScreenState extends State<TasksScreen> {
       SnackBar(
         content: Text(
           msg,
-          style: GoogleFonts.jetBrainsMono(
+          style: AppTheme.body(
             fontSize: 12,
             color: AppTheme.textHi,
           ),
@@ -1074,7 +1075,7 @@ class _TasksScreenState extends State<TasksScreen> {
         backgroundColor: AppTheme.bgCard,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(12),
           side: BorderSide(color: color.withOpacity(0.4)),
         ),
       ),
@@ -1130,10 +1131,20 @@ class _TasksScreenState extends State<TasksScreen> {
     //   },
     // ),
     SidebarItem(
+      // icon: Icons.calculator,
+      icon: Icons.calculate,
+      label: 'Calculator',
+      sublabel: 'Pre-Task Estimator',
+      onTap: () => Navigator.of(context).push( MaterialPageRoute( builder: (_) => const CleaningCalculatorScreen(), ), ),
+
+    ),
+    SidebarItem(
       icon: Icons.arrow_back_rounded,
       label: 'Bot Select',
       sublabel: 'Module selector',
-      onTap: () => Navigator.pop(ctx),
+      onTap: () => 
+      Navigator.pop(ctx),
+      
     ),
   ];
 
@@ -1161,11 +1172,10 @@ class _TasksScreenState extends State<TasksScreen> {
           onTap: () => runSync(manual: true),
           child: Container(
             margin: const EdgeInsets.only(right: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
-              color: AppTheme.cyanFaint,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: AppTheme.cyan.withOpacity(0.4)),
+              color: AppTheme.cyan.withOpacity(0.14),
+              borderRadius: BorderRadius.circular(99),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1174,7 +1184,7 @@ class _TasksScreenState extends State<TasksScreen> {
                 const SizedBox(width: 5),
                 Text(
                   'SYNC',
-                  style: GoogleFonts.jetBrainsMono(
+                  style: AppTheme.body(
                     fontSize: 10,
                     color: AppTheme.cyan,
                     fontWeight: FontWeight.w700,
@@ -1208,7 +1218,7 @@ class _TasksScreenState extends State<TasksScreen> {
         //         const SizedBox(width: 5),
         //         Text(
         //           'NEW',
-        //           style: GoogleFonts.jetBrainsMono(
+        //           style: AppTheme.mono(
         //             fontSize: 10,
         //             color: AppTheme.cyan,
         //             fontWeight: FontWeight.w700,
@@ -1223,11 +1233,10 @@ class _TasksScreenState extends State<TasksScreen> {
           onTap: () => _showReceiveMenu(context),
           child: Container(
             margin: const EdgeInsets.only(right: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
-              color: AppTheme.green.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: AppTheme.green.withOpacity(0.4)),
+              color: AppTheme.green.withOpacity(0.14),
+              borderRadius: BorderRadius.circular(99),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1236,7 +1245,7 @@ class _TasksScreenState extends State<TasksScreen> {
                 const SizedBox(width: 5),
                 Text(
                   'IMPORT',
-                  style: GoogleFonts.jetBrainsMono(
+                  style: AppTheme.body(
                     fontSize: 10,
                     color: AppTheme.green,
                     fontWeight: FontWeight.w700,
@@ -1267,35 +1276,41 @@ class _TasksScreenState extends State<TasksScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 64,
-            height: 64,
+            width: 76,
+            height: 76,
             decoration: BoxDecoration(
-              color: AppTheme.bgCard,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.borderMid),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  AppTheme.cyan.withOpacity(0.25),
+                  AppTheme.cyan.withOpacity(0.06),
+                ],
+              ),
+              shape: BoxShape.circle,
             ),
             child: Icon(
               Icons.water_drop_outlined,
-              color: AppTheme.textLo,
-              size: 30,
+              color: AppTheme.cyan,
+              size: 34,
             ),
           ),
           const SizedBox(height: 18),
           Text(
             'NO TASKS FOUND',
-            style: GoogleFonts.barlowCondensed(
+            style: AppTheme.display(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: AppTheme.textMid,
-              letterSpacing: 2,
+              color: AppTheme.textHi,
+              letterSpacing: 0.6,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             'Create a task to begin a cleaning operation',
-            style: GoogleFonts.jetBrainsMono(
-              fontSize: 10,
-              color: AppTheme.textLo,
+            style: AppTheme.body(
+              fontSize: 12,
+              color: AppTheme.textMid,
             ),
           ),
           const SizedBox(height: 24),
@@ -1325,7 +1340,7 @@ class _TasksScreenState extends State<TasksScreen> {
       child: ListView.separated(
         padding: EdgeInsets.symmetric(horizontal: pad, vertical: 16),
         itemCount: tasks.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
         itemBuilder: (ctx, i) {
           final task = tasks[i];
           final isActive = activeTaskId == task.id;
@@ -1359,7 +1374,7 @@ class _TasksScreenState extends State<TasksScreen> {
                         const SizedBox(height: 16),
                         Text(
                           'LOADING MISSION...',
-                          style: GoogleFonts.jetBrainsMono(
+                          style: AppTheme.body(
                             fontSize: 11,
                             color: AppTheme.cyan,
                             letterSpacing: 1.5,
@@ -1409,7 +1424,7 @@ class _TasksScreenState extends State<TasksScreen> {
         backgroundColor: AppTheme.bgPanel,
         title: Text(
           'Delete Task',
-          style: GoogleFonts.barlowCondensed(
+          style: AppTheme.display(
             fontSize: 18,
             fontWeight: FontWeight.w700,
             color: AppTheme.textHi,
@@ -1417,7 +1432,7 @@ class _TasksScreenState extends State<TasksScreen> {
         ),
         content: Text(
           'Delete "${task.buildingName}"?\nThis cannot be undone.',
-          style: GoogleFonts.jetBrainsMono(
+          style: AppTheme.body(
             fontSize: 12,
             color: AppTheme.textMid,
           ),
@@ -1427,7 +1442,7 @@ class _TasksScreenState extends State<TasksScreen> {
             onPressed: () => Navigator.pop(ctx),
             child: Text(
               'CANCEL',
-              style: GoogleFonts.jetBrainsMono(
+              style: AppTheme.body(
                 fontSize: 11,
                 color: AppTheme.textMid,
               ),
@@ -1440,7 +1455,7 @@ class _TasksScreenState extends State<TasksScreen> {
             },
             child: Text(
               'DELETE',
-              style: GoogleFonts.jetBrainsMono(
+              style: AppTheme.body(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.red,
@@ -1491,23 +1506,23 @@ class _TaskCardState extends State<_TaskCard> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(10),
+          gradient: AppTheme.cardGradient,
+          borderRadius: BorderRadius.circular(AppTheme.rLg),
           border: Border.all(
             color: widget.isActive
-                ? accent.withOpacity(0.4)
-                : AppTheme.borderDim,
-            width: widget.isActive ? 1.2 : 1,
+                ? accent.withOpacity(0.45)
+                : AppTheme.borderDim.withOpacity(0.7),
+            width: widget.isActive ? 1.3 : 1,
           ),
-          boxShadow: widget.isActive
-              ? [
-                  BoxShadow(
-                    color: AppTheme.green.withOpacity(0.06),
-                    blurRadius: 14,
-                    spreadRadius: 1,
-                  ),
-                ]
-              : [],
+          boxShadow: [
+            ...AppTheme.softShadow,
+            if (widget.isActive)
+              BoxShadow(
+                color: AppTheme.green.withOpacity(0.12),
+                blurRadius: 22,
+                spreadRadius: 1,
+              ),
+          ],
         ),
         child: widget.isWide ? _wideLayout(accent) : _compactLayout(accent),
       ),
@@ -1561,23 +1576,26 @@ class _TaskCardState extends State<_TaskCard> {
   }
 
   Widget _leftBar(Color accent) => Container(
-    width: 3,
-    height: 52,
+    width: 4,
+    height: 44,
     decoration: BoxDecoration(
       color: accent,
-      borderRadius: BorderRadius.circular(2),
+      borderRadius: BorderRadius.circular(4),
     ),
   );
 
   Widget _iconBox(Color accent) => Container(
-    width: 42,
-    height: 42,
+    width: 46,
+    height: 46,
     decoration: BoxDecoration(
-      color: accent.withOpacity(0.08),
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: accent.withOpacity(0.2)),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [accent.withOpacity(0.28), accent.withOpacity(0.10)],
+      ),
+      borderRadius: BorderRadius.circular(AppTheme.rMd),
     ),
-    child: Icon(Icons.domain_rounded, color: accent, size: 20),
+    child: Icon(Icons.domain_rounded, color: accent, size: 22),
   );
 
   // Widget _titleBlock(Color accent) => Column(
@@ -1585,7 +1603,7 @@ class _TaskCardState extends State<_TaskCard> {
   //   children: [
   //     Text(
   //       widget.task.buildingName ?? 'Unknown Building',
-  //       style: GoogleFonts.barlowCondensed(
+  //       style: AppTheme.display(
   //         fontSize: 16,
   //         fontWeight: FontWeight.w700,
   //         color: AppTheme.textHi,
@@ -1595,7 +1613,7 @@ class _TaskCardState extends State<_TaskCard> {
   //     ),
   //     Text(
   //       '#${widget.task.id.toString().padLeft(4, '0')}',
-  //       style: GoogleFonts.jetBrainsMono(
+  //       style: AppTheme.mono(
   //         fontSize: 9,
   //         color: accent,
   //         letterSpacing: 1,
@@ -1610,20 +1628,22 @@ class _TaskCardState extends State<_TaskCard> {
     children: [
       Text(
         widget.task.buildingName,
-        style: GoogleFonts.barlowCondensed(
-          fontSize: 16,
+        style: AppTheme.display(
+          fontSize: 17,
           fontWeight: FontWeight.w700,
           color: AppTheme.textHi,
-          letterSpacing: 0.5,
+          letterSpacing: 0.2,
         ),
         overflow: TextOverflow.ellipsis,
       ),
+      const SizedBox(height: 2),
       Text(
         '#${widget.task.id.toString().padLeft(4, '0')}',
-        style: GoogleFonts.jetBrainsMono(
-          fontSize: 9,
+        style: AppTheme.body(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
           color: accent,
-          letterSpacing: 1,
+          letterSpacing: 0.6,
         ),
       ),
     ],
@@ -1644,7 +1664,7 @@ class _TaskCardState extends State<_TaskCard> {
   //             padding: const EdgeInsets.all(8.0),
   //             child: Text(
   //               widget.task.buildingName,
-  //               style: GoogleFonts.barlowCondensed(
+  //               style: AppTheme.display(
   //                 fontSize: 18,
   //                 fontWeight: FontWeight.w700,
   //                 color: AppTheme.textHi,
@@ -1655,7 +1675,7 @@ class _TaskCardState extends State<_TaskCard> {
   //             leading: Icon(Icons.archive_outlined, color: AppTheme.amber),
   //             title: Text(
   //               'Archive',
-  //               style: GoogleFonts.jetBrainsMono(color: AppTheme.textHi),
+  //               style: AppTheme.mono(color: AppTheme.textHi),
   //             ),
   //             subtitle: const Text('Hide from list, keep data'),
   //             onTap: () {
@@ -1667,7 +1687,7 @@ class _TaskCardState extends State<_TaskCard> {
   //             leading: Icon(Icons.delete_outline_rounded, color: AppTheme.red),
   //             title: Text(
   //               'Delete',
-  //               style: GoogleFonts.jetBrainsMono(color: AppTheme.red),
+  //               style: AppTheme.mono(color: AppTheme.red),
   //             ),
   //             subtitle: const Text('Permanently remove this task'),
   //             onTap: () {
@@ -1690,7 +1710,7 @@ class _TaskCardState extends State<_TaskCard> {
       backgroundColor: AppTheme.bgPanel,
       insetPadding: const EdgeInsets.fromLTRB(24, 24, 24, 32), // gap from the bottom edge
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(18),
         side: BorderSide(color: AppTheme.borderMid),
       ),
       child: ConstrainedBox(
@@ -1705,7 +1725,7 @@ class _TaskCardState extends State<_TaskCard> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: Text(
                   widget.task.buildingName,
-                  style: GoogleFonts.barlowCondensed(
+                  style: AppTheme.display(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textHi,
@@ -1716,7 +1736,7 @@ class _TaskCardState extends State<_TaskCard> {
                 leading: Icon(Icons.archive_outlined, color: AppTheme.amber),
                 title: Text(
                   'Archive',
-                  style: GoogleFonts.jetBrainsMono(color: AppTheme.textHi),
+                  style: AppTheme.body(color: AppTheme.textHi),
                 ),
                 subtitle: const Text('Hide from list, keep data'),
                 onTap: () {
@@ -1728,7 +1748,7 @@ class _TaskCardState extends State<_TaskCard> {
                 leading: Icon(Icons.delete_outline_rounded, color: AppTheme.red),
                 title: Text(
                   'Delete',
-                  style: GoogleFonts.jetBrainsMono(color: AppTheme.red),
+                  style: AppTheme.body(color: AppTheme.red),
                 ),
                 subtitle: const Text('Permanently remove this task'),
                 onTap: () {
@@ -1746,11 +1766,10 @@ class _TaskCardState extends State<_TaskCard> {
 
   Widget _statusChip(Color accent) => Container(
     
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
     decoration: BoxDecoration(
-      color: accent.withOpacity(0.08),
-      border: Border.all(color: accent.withOpacity(0.25)),
-      borderRadius: BorderRadius.circular(4),
+      color: accent.withOpacity(0.14),
+      borderRadius: BorderRadius.circular(99),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -1759,11 +1778,11 @@ class _TaskCardState extends State<_TaskCard> {
         const SizedBox(width: 4,height: 25),
         Text(
           widget.isActive ? 'ACTIVE' : 'IDLE',
-          style: GoogleFonts.jetBrainsMono(
-            fontSize: 8,
-            fontWeight: FontWeight.w700,
+          style: AppTheme.body(
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
             color: accent,
-            letterSpacing: 0.8,
+            letterSpacing: 0.6,
           ),
         ),
       ],
@@ -1772,18 +1791,26 @@ class _TaskCardState extends State<_TaskCard> {
 
   Widget _specRow() => Row(
     children: [
-      Icon(Icons.height_rounded, size: 11, color: AppTheme.textLo),
+      Icon(Icons.height_rounded, size: 14, color: AppTheme.textLo),
       const SizedBox(width: 4),
       Text(
         '${widget.task.buildingHeight} m',
-        style: GoogleFonts.jetBrainsMono(fontSize: 10, color: AppTheme.textMid),
+        style: AppTheme.body(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppTheme.textMid,
+        ),
       ),
       const SizedBox(width: 14),
-      Icon(Icons.square_foot_rounded, size: 11, color: AppTheme.textLo),
+      Icon(Icons.square_foot_rounded, size: 14, color: AppTheme.textLo),
       const SizedBox(width: 4),
       Text(
         '${widget.task.surfaceArea} m²',
-        style: GoogleFonts.jetBrainsMono(fontSize: 10, color: AppTheme.textMid),
+        style: AppTheme.body(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppTheme.textMid,
+        ),
       ),
     ],
   );
@@ -1795,14 +1822,15 @@ class _TaskCardState extends State<_TaskCard> {
     return GestureDetector(
       onTap: disabled ? null : widget.onToggle,
       child: Container(
-        height: 36,
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
           color: disabled
-              ? AppTheme.bgPanel
+              ? AppTheme.bgRaised.withOpacity(0.4)
               : (widget.isActive
-                    ? AppTheme.amber.withOpacity(0.08)
-                    : AppTheme.green.withOpacity(0.08)),
-          borderRadius: BorderRadius.circular(6),
+                    ? AppTheme.amber.withOpacity(0.14)
+                    : AppTheme.green.withOpacity(0.14)),
+          borderRadius: BorderRadius.circular(99),
           border: Border.all(
             color: disabled
                 ? AppTheme.borderDim
@@ -1825,7 +1853,7 @@ class _TaskCardState extends State<_TaskCard> {
             // const SizedBox(width: 6),
             // Text(
             //   widget.isActive ? 'PAUSE' : 'START',
-            //   style: GoogleFonts.jetBrainsMono(
+            //   style: AppTheme.body(
             //     fontSize: 9,
             //     fontWeight: FontWeight.w700,
             //     color: disabled
@@ -1846,7 +1874,7 @@ class _TaskCardState extends State<_TaskCard> {
         SnackBar(
           content: Text(
             'Fetching live data & Generating PDF...',
-            style: GoogleFonts.jetBrainsMono(
+            style: AppTheme.body(
               fontSize: 12,
               color: AppTheme.textHi,
             ),
@@ -1873,7 +1901,7 @@ class _TaskCardState extends State<_TaskCard> {
             SnackBar(
               content: Text(
                 'Failed to generate report',
-                style: GoogleFonts.jetBrainsMono(
+                style: AppTheme.body(
                   fontSize: 12,
                   color: Colors.white,
                 ),
@@ -1885,14 +1913,13 @@ class _TaskCardState extends State<_TaskCard> {
       }
     },
     child: Container(
-      width: 36,
-      height: 36,
+      width: 40,
+      height: 40,
       decoration: BoxDecoration(
-        color: accent.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: accent.withOpacity(0.3)),
+        color: accent.withOpacity(0.14),
+        shape: BoxShape.circle,
       ),
-      child: Icon(Icons.picture_as_pdf_rounded, size: 16, color: accent),
+      child: Icon(Icons.picture_as_pdf_rounded, size: 18, color: accent),
     ),
   );
 
@@ -1946,7 +1973,7 @@ class _TaskCardState extends State<_TaskCard> {
               ),
               title: Text(
                 'Share via Bluetooth / Quick Share',
-                style: GoogleFonts.jetBrainsMono(color: AppTheme.textHi),
+                style: AppTheme.body(color: AppTheme.textHi),
               ),
               subtitle: const Text(
                 'Export task state bundle to nearby devices',
@@ -1963,7 +1990,7 @@ class _TaskCardState extends State<_TaskCard> {
               ),
               title: Text(
                 'Send directly over Local Wi-Fi',
-                style: GoogleFonts.jetBrainsMono(color: AppTheme.textHi),
+                style: AppTheme.body(color: AppTheme.textHi),
               ),
               subtitle: const Text('Direct push to MK32 receiver IP'),
               onTap: () {
@@ -1985,12 +2012,12 @@ class _TaskCardState extends State<_TaskCard> {
         backgroundColor: AppTheme.bgPanel,
         title: Text(
           'Enter Target MK32 IP',
-          style: GoogleFonts.barlowCondensed(color: AppTheme.textHi),
+          style: AppTheme.display(color: AppTheme.textHi),
         ),
         content: TextField(
           controller: ipCtrl,
           decoration: const InputDecoration(hintText: 'e.g. 192.168.43.12'),
-          style: GoogleFonts.jetBrainsMono(color: AppTheme.textHi),
+          style: AppTheme.body(color: AppTheme.textHi),
         ),
         actions: [
           TextButton(
@@ -2033,14 +2060,13 @@ class _TaskCardState extends State<_TaskCard> {
       GestureDetector(
         onTap: () => _showShareOptions(context, widget.task),
         child: Container(
-          width: 36,
-          height: 36,
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
-            color: AppTheme.cyan.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: AppTheme.cyan.withOpacity(0.3)),
+            color: AppTheme.cyan.withOpacity(0.14),
+            shape: BoxShape.circle,
           ),
-          child: Icon(Icons.share_rounded, size: 16, color: AppTheme.cyan),
+          child: Icon(Icons.share_rounded, size: 18, color: AppTheme.cyan),
         ),
       ),
 

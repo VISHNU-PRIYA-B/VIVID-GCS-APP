@@ -580,7 +580,7 @@ class _FloatingPipWidgetState extends State<_FloatingPipWidget> {
               height: pipHeight,
               decoration: BoxDecoration(
                 color: Colors.black,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: AppTheme.cyan, width: 1.5),
                 boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10, spreadRadius: 2)],
               ),
@@ -589,7 +589,7 @@ class _FloatingPipWidgetState extends State<_FloatingPipWidget> {
                   /// VIDEO (native ExoPlayer)
                   Positioned.fill(
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(12),
                       child: ExoStreamView(controller: _exo, cover: true),
                     ),
                   ),

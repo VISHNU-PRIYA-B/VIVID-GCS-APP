@@ -134,7 +134,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen>
       children: [
         Text(
           'CONFIGURE TASK',
-          style: GoogleFonts.jetBrainsMono(
+          style: AppTheme.body(
             fontSize: 9,
             color: AppTheme.textLo,
             letterSpacing: 2.5,
@@ -143,7 +143,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen>
         const SizedBox(height: 6),
         Text(
           'New Cleaning\nOperation',
-          style: GoogleFonts.barlowCondensed(
+          style: AppTheme.display(
             fontSize: 32,
             fontWeight: FontWeight.w800,
             color: AppTheme.textHi,
@@ -159,11 +159,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen>
       key: _formKey,
       child: Container(
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppTheme.borderMid),
-        ),
+        decoration: AppTheme.card(radius: AppTheme.rXl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -295,4 +291,4 @@ class _CreateTaskScreenState extends State<CreateTaskScreen>
       Expanded(flex: 5, child: _formPanel()),
     ],
   );
-}
+}

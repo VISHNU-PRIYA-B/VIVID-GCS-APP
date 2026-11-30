@@ -68,6 +68,9 @@ class _WiperMainScreenState extends State<WiperMainScreen>
   // 👉 ADDED: Store custom dimensions per face
   Map<int, Map<String, double>> _faceDimensions = {};
 
+  late final WiperAlertEvaluator _alertEvaluator;
+  final List<AlertLog> _pendingAlerts =[];
+
   late final FlutterTts _tts;
   bool _waterWarningPlayed = false;
   bool _batteryWarningPlayed = false;
@@ -75,6 +78,79 @@ class _WiperMainScreenState extends State<WiperMainScreen>
   Timer? _autoSaveTimer;
   double _lastSavedWater = 0;
   double _lastSavedEnergy = 0;
+
+  double _currentTankVolume = 0.0;
+  final double _maxTankVolume = 6.0;
+
+  // alert
+
+  void _showTankConfigDialog() {
+    final ctrl = TextEditingController(text: _currentTankVolume.toStringAsFixed(1));
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.bgPanel,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        scrollable: true, // Native Flutter scrolling for keyboards
+        contentPadding: const EdgeInsets.all(24),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Configure Water Tank',
+              style: GoogleFonts.barlowCondensed(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.textHi,
+              ),
+            ),
+            const SizedBox(height: 16),
+            GcsTextField(
+              controller: ctrl,
+              label: 'Current Volume (Liters)',
+              hint: 'e.g. 6.0',
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              prefixIcon: Icon(Icons.water_drop_rounded, size: 17, color: AppTheme.textLo),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text('CANCEL', style: GoogleFonts.jetBrainsMono(fontSize: 11, color: AppTheme.textMid)),
+                ),
+                const SizedBox(width: 12),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.cyan.withOpacity(0.2),
+                    foregroundColor: AppTheme.cyan,
+                    elevation: 0,
+                    side: BorderSide(color: AppTheme.cyan),
+                  ),
+                  onPressed: () {
+                    final val = double.tryParse(ctrl.text);
+                    if (val != null) {
+                      setState(() {
+                        _currentTankVolume = val.clamp(0.0, _maxTankVolume);
+                        _waterWarningPlayed = false;
+                      });
+                      _alertEvaluator.resetWaterWarning();
+                    }
+                    Navigator.pop(ctx);
+                  },
+                  child: Text('SAVE TANK', style: GoogleFonts.jetBrainsMono(fontSize: 11, fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+
 
   ui.Image? _botImage;
   List<Offset> _robotPath = [];
@@ -330,7 +406,11 @@ class _WiperMainScreenState extends State<WiperMainScreen>
         _upCount = state['upCount'] ?? 0;
         _downCount = state['downCount'] ?? 0;
         _currentX = state['currentX'] ?? 0.0;
-        _currentY = state['currentY'] ?? 50.0; // fallback
+        _currentY = state['currentY'] ?? 50.0;
+        
+        if (state['currentTankVolume'] != null) {
+          _currentTankVolume = (state['currentTankVolume'] as num).toDouble();
+        } // fallback
 
         if (state['faceStripCounts'] != null) {
           final decodedFSC = Map<String, dynamic>.from(state['faceStripCounts']);
@@ -367,6 +447,12 @@ class _WiperMainScreenState extends State<WiperMainScreen>
           });
         }
 
+        // alert
+
+        if(state['currentTankVolume'] != null){
+          _currentTankVolume = (state['currentTankVolume'] as num).toDouble();
+        }
+
         loadedFromState = true;
       } catch (e) {
         debugPrint("Error decoding mapping state: $e");
@@ -386,8 +472,14 @@ class _WiperMainScreenState extends State<WiperMainScreen>
 
     _initTabController();
 
+    // alert
+    _alertEvaluator = WiperAlertEvaluator();
+    _alertEvaluator.usePowerSystemInsteadOfBattery = false;
+
     _telemetry = WiperTelemetry();
     _telemetry.addListener(_processOdometry);
+
+    _telemetry.addListener(_onTelemetryUpdated);
 
     _tts = FlutterTts();
     _tts.setLanguage("en-US");
@@ -450,6 +542,50 @@ class _WiperMainScreenState extends State<WiperMainScreen>
           _isAtBottom = false;
         }
       });
+    }
+  }
+
+  void _onTelemetryUpdated() {
+    if (!mounted) return;
+
+    if (_telemetry.tankVol > 0 && _telemetry.tankVol != _currentTankVolume) {
+      setState(() {
+        _currentTankVolume = _telemetry.tankVol;
+      });
+    }
+
+    if (widget.isActive) {
+      _alertEvaluator.evaluate(
+        isConnected: _telemetry.isConnected,
+        chamberA: _telemetry.chamberA,
+        chamberB: _telemetry.chamberB,
+        stabFault: _telemetry.stabFault,
+        isDetached: _telemetry.isDetached,
+        impellerDc1: _telemetry.impellerDc1,
+        impellerDc2: _telemetry.impellerDc2,
+        acSupply: _telemetry.acSupply,
+        powerFault: _telemetry.powerFault,
+        bus48vFault: _telemetry.bus48vFault,
+        bus24vFault: _telemetry.bus24vFault,
+        bus12vFault: _telemetry.bus12vFault,
+        bus8vFault: _telemetry.bus8vFault,
+        batteryPct: _telemetry.batteryPct,
+        waterLitersRemaining: _currentTankVolume,
+        onLogAlert: (msg, type) {
+          final log = AlertLog()
+            ..timestamp = DateTime.now()
+            ..message = msg
+            ..type = type;
+          _pendingAlerts.add(log);
+          if (mounted) {
+            final bool wasEmpty = widget.task.alerts.isEmpty;
+            setState(() {
+              widget.task.alerts = List.from(widget.task.alerts)..add(log);
+            });
+            if (wasEmpty) _refreshTabs();
+          }
+        },
+      );
     }
   }
 
@@ -554,24 +690,54 @@ class _WiperMainScreenState extends State<WiperMainScreen>
       'faceSnapshot': _faceSnapshot,
       'faceStripCounts': fscStringMap,
       'faceDimensions': dimsStringMap,
+      'currentTankVolume': _currentTankVolume,
     });
   }
 
   void _saveTelemetryToTask() async {
     if (!widget.isActive) return;
 
-    List<AlertLog> newAlerts = [];
+    // List<AlertLog> newAlerts = [];
 
-    if (_telemetry.waterLevel < 10.0 && !_waterWarningPlayed) {
-      _tts.speak("Warning. Water level is critically low.");
-      newAlerts.add(
-        AlertLog()
-          ..timestamp = DateTime.now()
-          ..message = "Water Level Critical (<5%)"
-          ..type = "CRITICAL",
-      );
-      _waterWarningPlayed = true;
-    }
+    // if (_telemetry.waterLevel < 10.0 && !_waterWarningPlayed) {
+    //   _tts.speak("Warning. Water level is critically low.");
+    //   newAlerts.add(
+    //     AlertLog()
+    //       ..timestamp = DateTime.now()
+    //       ..message = "Water Level Critical (<5%)"
+    //       ..type = "CRITICAL",
+    //   );
+    //   _waterWarningPlayed = true;
+    // }
+
+    List<AlertLog> newAlerts = List.from(_pendingAlerts);
+    _pendingAlerts.clear();
+
+    _alertEvaluator.evaluate(
+      isConnected: _telemetry.isConnected,
+      chamberA: _telemetry.chamberA,
+      chamberB: _telemetry.chamberB,
+      stabFault: _telemetry.stabFault,
+      isDetached: _telemetry.isDetached,
+      impellerDc1: _telemetry.impellerDc1,
+      impellerDc2: _telemetry.impellerDc2,
+      acSupply: _telemetry.acSupply,
+      powerFault: _telemetry.powerFault,
+      bus48vFault: _telemetry.bus48vFault,
+      bus24vFault: _telemetry.bus24vFault,
+      bus12vFault: _telemetry.bus12vFault,
+      bus8vFault: _telemetry.bus8vFault,
+      batteryPct: _telemetry.batteryPct,
+      waterLitersRemaining: _currentTankVolume,
+      onLogAlert: (msg, type) {
+        newAlerts.add(
+          AlertLog()
+            ..timestamp = DateTime.now()
+            ..message = msg
+            ..type = type,
+        );
+      },
+    );
 
     if (_telemetry.inMotion || _telemetry.pump || _telemetry.brush1) {             
       _telemetry.energyConsumed += 0.002; 
@@ -636,6 +802,7 @@ class _WiperMainScreenState extends State<WiperMainScreen>
   void dispose() {
     _autoSaveTimer?.cancel();
     _saveTelemetryToTask();
+    _alertEvaluator.dispose();
     _telemetry.removeListener(_processOdometry);
     _telemetry.disposeConnection();
     _telemetry.dispose();
@@ -736,6 +903,10 @@ class _WiperMainScreenState extends State<WiperMainScreen>
                   task: widget.task,
                   isWide: isWide,
                   telemetry: _telemetry,
+                  alertEvaluator: _alertEvaluator,
+                  currentTankVolume: _currentTankVolume,
+                  maxTankVolume: _maxTankVolume,
+                  onRefillTap: _showTankConfigDialog,
                 ),
                 _VisionTab(
                   task: widget.task,
@@ -855,52 +1026,66 @@ class _TabStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Segmented pill control (reference-app style).
     return Container(
-      height: isWide ? 48 : 52,
-      color: AppTheme.bgPanel,
-      child: Row(
-        children: List.generate(tabs.length, (i) {
-          final active = i == current;
-          final t = tabs[i];
-          return Expanded(
-            child: GestureDetector(
-              onTap: () => onTap(i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                height: double.infinity,
-                decoration: BoxDecoration(
-                  color: active ? AppTheme.cyanFaint : Colors.transparent,
-                  border: Border(
-                    bottom: BorderSide(
-                      color: active ? AppTheme.cyan : AppTheme.borderDim,
-                      width: active ? 2 : 1,
+      height: 56,
+      // Left inset keeps the floating menu button clear of the first tab.
+      padding: const EdgeInsets.fromLTRB(60, 6, 8, 4),
+      color: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: AppTheme.bgPanel.withOpacity(0.92),
+          borderRadius: BorderRadius.circular(AppTheme.rMd),
+          border: Border.all(color: AppTheme.borderDim.withOpacity(0.7)),
+          boxShadow: AppTheme.softShadow,
+        ),
+        child: Row(
+          children: List.generate(tabs.length, (i) {
+            final active = i == current;
+            final t = tabs[i];
+            return Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onTap(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  height: double.infinity,
+                  decoration: BoxDecoration(
+                    color: active ? AppTheme.cyan.withOpacity(0.16) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(AppTheme.rSm),
+                    border: Border.all(
+                      color: active ? AppTheme.cyan.withOpacity(0.35) : Colors.transparent,
                     ),
                   ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      active ? t.activeIcon : t.icon,
-                      size: 15,
-                      color: active ? AppTheme.cyan : AppTheme.textLo,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      t.label,
-                      style: GoogleFonts.jetBrainsMono(
-                        fontSize: 8,
-                        fontWeight: active ? FontWeight.w700 : FontWeight.w400,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        active ? t.activeIcon : t.icon,
+                        size: 16,
                         color: active ? AppTheme.cyan : AppTheme.textLo,
-                        letterSpacing: 0.8,
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(
+                        t.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body(
+                          fontSize: 9,
+                          fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                          color: active ? AppTheme.textHi : AppTheme.textLo,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          );
-        }),
+            );
+          }),
+        ),
       ),
     );
   }
@@ -1156,17 +1341,13 @@ class _ChartCard extends StatelessWidget {
     return Container(
       height: 200,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.borderDim),
-      ),
+      decoration: AppTheme.card(radius: AppTheme.rLg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: GoogleFonts.jetBrainsMono(
+            style: AppTheme.body(
               fontSize: 9,
               color: AppTheme.textMid,
               letterSpacing: 1,
@@ -1195,7 +1376,7 @@ class _ChartCard extends StatelessWidget {
                             : maxY >= 1
                                 ? val.toStringAsFixed(1)
                                 : val.toStringAsFixed(2),
-                        style: GoogleFonts.jetBrainsMono(
+                        style: AppTheme.body(
                             fontSize: 8, color: AppTheme.textLo),
                       ),
                     ),
@@ -1211,7 +1392,7 @@ class _ChartCard extends StatelessWidget {
                         final label = isHalf ? '$hourPart.30' : '$hourPart';
                         return Text(
                           label,
-                          style: GoogleFonts.jetBrainsMono(
+                          style: AppTheme.body(
                             fontSize: 8,
                             color: AppTheme.textLo,
                           ),
@@ -1321,11 +1502,7 @@ class _MappingTab extends StatelessWidget {
     if (showToolbar) ...[
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        decoration: BoxDecoration(
-          color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppTheme.borderDim),
-        ),
+        decoration: AppTheme.card(radius: AppTheme.rLg),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -1355,11 +1532,11 @@ class _MappingTab extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: AppTheme.amber.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   'STRIP ${currentStrip + 1}/$totalStrips',
-                  style: GoogleFonts.jetBrainsMono(
+                  style: AppTheme.body(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                     color: AppTheme.amber,
@@ -1371,7 +1548,7 @@ class _MappingTab extends StatelessWidget {
 
               Text(
                 '↑$upCount ↓$downCount',
-                style: GoogleFonts.jetBrainsMono(
+                style: AppTheme.body(
                   color: AppTheme.green,
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
@@ -1431,7 +1608,7 @@ class _MappingTab extends StatelessWidget {
                           quarterTurns: 3,
                           child: Text(
                             'height: ${faceHeight.toStringAsFixed(0)}m',
-                            style: GoogleFonts.jetBrainsMono(
+                            style: AppTheme.body(
                               fontSize: 11,
                               color: AppTheme.cyan,
                               letterSpacing: 1.5,
@@ -1475,7 +1652,7 @@ class _MappingTab extends StatelessWidget {
                                     border: Border.all(
                                       color: AppTheme.borderDim,
                                     ),
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
                                   child: ClipRect(
                                     child: SingleChildScrollView(
@@ -1537,7 +1714,7 @@ class _MappingTab extends StatelessWidget {
                                 //                 Text(
                                 //                   'ALTITUDE',
                                 //                   style:
-                                //                       GoogleFonts.jetBrainsMono(
+                                //                       AppTheme.mono(
                                 //                         fontSize: 9,
                                 //                         color: AppTheme.textMid,
                                 //                         letterSpacing: 1.2,
@@ -1558,7 +1735,7 @@ class _MappingTab extends StatelessWidget {
                                 //                         1,
                                 //                       ),
                                 //                       style:
-                                //                           GoogleFonts.jetBrainsMono(
+                                //                           AppTheme.mono(
                                 //                             fontSize: 22,
                                 //                             fontWeight:
                                 //                                 FontWeight.bold,
@@ -1570,7 +1747,7 @@ class _MappingTab extends StatelessWidget {
                                 //                     Text(
                                 //                       'm',
                                 //                       style:
-                                //                           GoogleFonts.jetBrainsMono(
+                                //                           AppTheme.mono(
                                 //                             fontSize: 11,
                                 //                             color: AppTheme
                                 //                                 .textMid,
@@ -1598,7 +1775,7 @@ class _MappingTab extends StatelessWidget {
                                 //                 Text(
                                 //                   'WIDTH',
                                 //                   style:
-                                //                       GoogleFonts.jetBrainsMono(
+                                //                       AppTheme.mono(
                                 //                         fontSize: 9,
                                 //                         color: AppTheme.textMid,
                                 //                         letterSpacing: 1.2,
@@ -1617,7 +1794,7 @@ class _MappingTab extends StatelessWidget {
                                 //                     Text(
                                 //                       totalWidthCovered.toStringAsFixed(1),
                                 //                       style:
-                                //                           GoogleFonts.jetBrainsMono(
+                                //                           AppTheme.mono(
                                 //                             fontSize: 22,
                                 //                             fontWeight: FontWeight.bold,
                                 //                             color: AppTheme.cyan,
@@ -1627,7 +1804,7 @@ class _MappingTab extends StatelessWidget {
                                 //                     Text(
                                 //                       'm',
                                 //                       style:
-                                //                           GoogleFonts.jetBrainsMono(
+                                //                           AppTheme.mono(
                                 //                             fontSize: 11,
                                 //                             color: AppTheme
                                 //                                 .textMid,
@@ -1650,7 +1827,7 @@ class _MappingTab extends StatelessWidget {
                                 //                 Text(
                                 //                   '${pct.toStringAsFixed(0)}% from roof',
                                 //                   style:
-                                //                       GoogleFonts.jetBrainsMono(
+                                //                       AppTheme.mono(
                                 //                         fontSize: 9,
                                 //                         color: AppTheme.cyan,
                                 //                       ),
@@ -1658,7 +1835,7 @@ class _MappingTab extends StatelessWidget {
                                 //                 Text(
                                 //                   '↓ ${currentY.toStringAsFixed(1)}m from top',
                                 //                   style:
-                                //                       GoogleFonts.jetBrainsMono(
+                                //                       AppTheme.mono(
                                 //                         fontSize: 9,
                                 //                         color: AppTheme.textMid,
                                 //                       ),
@@ -1673,7 +1850,7 @@ class _MappingTab extends StatelessWidget {
                                 //                 Text(
                                 //                   '${widthCoveredPct.toStringAsFixed(0)}% covered',
                                 //                   style:
-                                //                       GoogleFonts.jetBrainsMono(
+                                //                       AppTheme.mono(
                                 //                         fontSize: 9,
                                 //                         color: AppTheme.cyan,
                                 //                       ),
@@ -1681,7 +1858,7 @@ class _MappingTab extends StatelessWidget {
                                 //                 Text(
                                 //                   '← ${widthRemaining.toStringAsFixed(1)}m left',
                                 //                   style:
-                                //                       GoogleFonts.jetBrainsMono(
+                                //                       AppTheme.mono(
                                 //                         fontSize: 9,
                                 //                         color: AppTheme.textMid,
                                 //                       ),
@@ -1705,7 +1882,7 @@ class _MappingTab extends StatelessWidget {
                                     ),
                                     decoration: BoxDecoration(
                                       color: AppTheme.bgCard.withOpacity(0.9),
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(14),
                                       border: Border.all(
                                         color: AppTheme.cyan.withOpacity(0.6),
                                       ),
@@ -1727,7 +1904,7 @@ class _MappingTab extends StatelessWidget {
                                                 Text(
                                                   'ALTITUDE',
                                                   style:
-                                                      GoogleFonts.jetBrainsMono(
+                                                      AppTheme.body(
                                                         fontSize: 9,
                                                         color: AppTheme.textMid,
                                                         letterSpacing: 1.2,
@@ -1748,7 +1925,7 @@ class _MappingTab extends StatelessWidget {
                                                         1,
                                                       ),
                                                       style:
-                                                          GoogleFonts.jetBrainsMono(
+                                                          AppTheme.body(
                                                             fontSize: 22,
                                                             fontWeight:
                                                                 FontWeight.bold,
@@ -1760,7 +1937,7 @@ class _MappingTab extends StatelessWidget {
                                                     Text(
                                                       'm',
                                                       style:
-                                                          GoogleFonts.jetBrainsMono(
+                                                          AppTheme.body(
                                                             fontSize: 11,
                                                             color: AppTheme
                                                                 .textMid,
@@ -1788,7 +1965,7 @@ class _MappingTab extends StatelessWidget {
                                                 Text(
                                                   'WIDTH',
                                                   style:
-                                                      GoogleFonts.jetBrainsMono(
+                                                      AppTheme.body(
                                                         fontSize: 9,
                                                         color: AppTheme.textMid,
                                                         letterSpacing: 1.2,
@@ -1807,7 +1984,7 @@ class _MappingTab extends StatelessWidget {
                                                     Text(
                                                       totalWidthCovered.toStringAsFixed(1),
                                                       style:
-                                                          GoogleFonts.jetBrainsMono(
+                                                          AppTheme.body(
                                                             fontSize: 22,
                                                             fontWeight: FontWeight.bold,
                                                             color: AppTheme.cyan,
@@ -1817,7 +1994,7 @@ class _MappingTab extends StatelessWidget {
                                                     Text(
                                                       'm',
                                                       style:
-                                                          GoogleFonts.jetBrainsMono(
+                                                          AppTheme.body(
                                                             fontSize: 11,
                                                             color: AppTheme
                                                                 .textMid,
@@ -1840,7 +2017,7 @@ class _MappingTab extends StatelessWidget {
                                                 Text(
                                                   '${pct.toStringAsFixed(0)}% from roof',
                                                   style:
-                                                      GoogleFonts.jetBrainsMono(
+                                                      AppTheme.body(
                                                         fontSize: 9,
                                                         color: AppTheme.cyan,
                                                       ),
@@ -1848,7 +2025,7 @@ class _MappingTab extends StatelessWidget {
                                                 Text(
                                                   '↓ ${currentY.toStringAsFixed(1)}m from top',
                                                   style:
-                                                      GoogleFonts.jetBrainsMono(
+                                                      AppTheme.body(
                                                         fontSize: 9,
                                                         color: AppTheme.textMid,
                                                       ),
@@ -1863,7 +2040,7 @@ class _MappingTab extends StatelessWidget {
                                                 Text(
                                                   '${widthCoveredPct.toStringAsFixed(0)}% covered',
                                                   style:
-                                                      GoogleFonts.jetBrainsMono(
+                                                      AppTheme.body(
                                                         fontSize: 9,
                                                         color: AppTheme.cyan,
                                                       ),
@@ -1871,7 +2048,7 @@ class _MappingTab extends StatelessWidget {
                                                 Text(
                                                   '← ${widthRemaining.toStringAsFixed(1)}m left',
                                                   style:
-                                                      GoogleFonts.jetBrainsMono(
+                                                      AppTheme.body(
                                                         fontSize: 9,
                                                         color: AppTheme.textMid,
                                                       ),
@@ -1901,7 +2078,7 @@ class _MappingTab extends StatelessWidget {
                   ),
                   child: Text(
                     'width: ${faceWidth.toStringAsFixed(1)}m',
-                    style: GoogleFonts.jetBrainsMono(
+                    style: AppTheme.body(
                       fontSize: 11,
                       color: AppTheme.amber,
                       letterSpacing: 1.5,
@@ -2139,152 +2316,335 @@ class _FaceInputButtonState extends State<_FaceInputButton> {
     _hCtrl = TextEditingController(text: widget.faceHeight.toStringAsFixed(1));
   }
 
-  void _toggleOverlay() {
-    if (_open) {
-      _overlay?.remove();
-      _overlay = null;
-      setState(() => _open = false);
-    } else {
-      _wCtrl.text = widget.faceWidth.toStringAsFixed(1);
-      _hCtrl.text = widget.faceHeight.toStringAsFixed(1);
+  // void _toggleOverlay() {
+  //   if (_open) {
+  //     _overlay?.remove();
+  //     _overlay = null;
+  //     setState(() => _open = false);
+  //   } else {
+  //     _wCtrl.text = widget.faceWidth.toStringAsFixed(1);
+  //     _hCtrl.text = widget.faceHeight.toStringAsFixed(1);
 
-      _overlay = OverlayEntry(
-        builder: (_) => CompositedTransformFollower(
-          link: _layerLink,
-          showWhenUnlinked: false,
-          offset: const Offset(0, 34),
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: Material(
-              color: Colors.transparent,
-              child: Container(
-                width: 260,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppTheme.bgCard,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.cyan.withOpacity(0.4)),
+  //     _overlay = OverlayEntry(
+  //       builder: (_) => CompositedTransformFollower(
+  //         link: _layerLink,
+  //         showWhenUnlinked: false,
+  //         offset: const Offset(0, 34),
+  //         child: Align(
+  //           alignment: Alignment.topLeft,
+  //           child: Material(
+  //             color: Colors.transparent,
+  //             child: Container(
+  //               width: 260,
+  //               padding: const EdgeInsets.all(12),
+  //               decoration: BoxDecoration(
+  //                 color: AppTheme.bgCard,
+  //                 borderRadius: BorderRadius.circular(14),
+  //                 border: Border.all(color: AppTheme.cyan.withOpacity(0.4)),
+  //               ),
+  //               child: Column(
+  //                 crossAxisAlignment: CrossAxisAlignment.start,
+  //                 mainAxisSize: MainAxisSize.min,
+  //                 children: [
+  //                   Text(
+  //                     'FACE DIMENSIONS',
+  //                     style: AppTheme.body(
+  //                       fontSize: 9,
+  //                       color: AppTheme.textMid,
+  //                       letterSpacing: 1.2,
+  //                     ),
+  //                   ),
+  //                   const SizedBox(height: 10),
+  //                   Row(
+  //                     children: [
+  //                       Expanded(
+  //                         child: ElevatedButton(
+  //                           style: ElevatedButton.styleFrom(
+  //                             backgroundColor: AppTheme.amber.withOpacity(0.2),
+  //                             foregroundColor: AppTheme.amber,
+  //                             side: BorderSide(color: AppTheme.amber),
+  //                           ),
+  //                           onPressed: () {
+  //                             _overlay?.remove();
+  //                             _overlay = null;
+  //                             setState(() => _open = false);
+  //                             widget.onPrevFace();
+  //                           },
+  //                           child: Text(
+  //                             'PREV FACE',
+  //                             style: AppTheme.body(
+  //                               fontWeight: FontWeight.bold,
+  //                               fontSize: 11,
+  //                             ),
+  //                           ),
+  //                         ),
+  //                       ),
+  //                       const SizedBox(width: 8),
+  //                       Expanded(
+  //                         child: ElevatedButton(
+  //                           style: ElevatedButton.styleFrom(
+  //                             backgroundColor: AppTheme.cyan.withOpacity(0.2),
+  //                             foregroundColor: AppTheme.cyan,
+  //                             side: BorderSide(color: AppTheme.cyan),
+  //                           ),
+  //                           onPressed: () {
+  //                             _overlay?.remove();
+  //                             _overlay = null;
+  //                             setState(() => _open = false);
+  //                             widget.onNextFace();
+  //                           },
+  //                           child: Text(
+  //                             'NEXT FACE',
+  //                             style: AppTheme.body(
+  //                               fontWeight: FontWeight.bold,
+  //                               fontSize: 11,
+  //                             ),
+  //                           ),
+  //                         ),
+  //                       ),
+  //                     ],
+  //                   ),
+  //                   const SizedBox(height: 10),
+  //                   Row(
+  //                     children: [
+  //                       Expanded(
+  //                         child: _DimField(
+  //                           label: 'WIDTH (m)',
+  //                           controller: _wCtrl,
+  //                         ),
+  //                       ),
+  //                       const SizedBox(width: 8),
+  //                       Expanded(
+  //                         child: _DimField(
+  //                           label: 'HEIGHT (m)',
+  //                           controller: _hCtrl,
+  //                         ),
+  //                       ),
+  //                     ],
+  //                   ),
+  //                   const SizedBox(height: 10),
+  //                   SizedBox(
+  //                     width: double.infinity,
+  //                     child: ElevatedButton(
+  //                       style: ElevatedButton.styleFrom(
+  //                         backgroundColor: AppTheme.cyan.withOpacity(0.2),
+  //                         foregroundColor: AppTheme.cyan,
+  //                         side: BorderSide(color: AppTheme.cyan),
+  //                         padding: const EdgeInsets.symmetric(vertical: 8),
+  //                       ),
+  //                       onPressed: () {
+  //                         final w = double.tryParse(_wCtrl.text);
+  //                         final h = double.tryParse(_hCtrl.text);
+  //                         if (w != null && w > 0 && h != null && h > 0) {
+  //                           widget.onDimensionsChanged(w, h);
+  //                         }
+  //                         _overlay?.remove();
+  //                         _overlay = null;
+  //                         setState(() => _open = false);
+  //                       },
+  //                       child: Text(
+  //                         'APPLY DIMENSIONS',
+  //                         style: AppTheme.body(
+  //                           fontWeight: FontWeight.bold,
+  //                           fontSize: 11,
+  //                         ),
+  //                       ),
+  //                     ),
+  //                   ),
+  //                 ],
+  //               ),
+  //             ),
+  //           ),
+  //         ),
+  //       ),
+  //     );
+  //     Overlay.of(context).insert(_overlay!);
+  //     setState(() => _open = true);
+  //   }
+  // }
+
+  Future<void> _toggleOverlay() async {
+  if (_open) return;
+
+  _wCtrl.text = widget.faceWidth.toStringAsFixed(1);
+  _hCtrl.text = widget.faceHeight.toStringAsFixed(1);
+  setState(() => _open = true);
+
+  await showDialog(
+    context: context,
+    builder: (dialogCtx) {
+      final kbOpen = MediaQuery.of(dialogCtx).viewInsets.bottom > 0;
+
+      return Dialog(
+        backgroundColor: AppTheme.bgCard,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: AppTheme.cyan.withOpacity(0.4)),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'FACE DIMENSIONS',
+                  style: AppTheme.body(
+                    fontSize: 9,
+                    color: AppTheme.textMid,
+                    letterSpacing: 1.2,
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+                const SizedBox(height: 10),
+
+                // Hidden while the keyboard is open to save space
+                // if (!kbOpen) ...[
+                //   Row(
+                //     children: [
+                //       Expanded(
+                //         child: ElevatedButton(
+                //           style: ElevatedButton.styleFrom(
+                //             backgroundColor: AppTheme.amber.withOpacity(0.2),
+                //             foregroundColor: AppTheme.amber,
+                //             side: BorderSide(color: AppTheme.amber),
+                //           ),
+                //           onPressed: () {
+                //             Navigator.pop(dialogCtx);
+                //             widget.onPrevFace();
+                //           },
+                //           child: Text(
+                //             'PREV FACE',
+                //             style: AppTheme.body(
+                //               fontWeight: FontWeight.bold,
+                //               fontSize: 11,
+                //             ),
+                //           ),
+                //         ),
+                //       ),
+                //       const SizedBox(width: 8),
+                //       Expanded(
+                //         child: ElevatedButton(
+                //           style: ElevatedButton.styleFrom(
+                //             backgroundColor: AppTheme.cyan.withOpacity(0.2),
+                //             foregroundColor: AppTheme.cyan,
+                //             side: BorderSide(color: AppTheme.cyan),
+                //           ),
+                //           onPressed: () {
+                //             Navigator.pop(dialogCtx);
+                //             widget.onNextFace();
+                //           },
+                //           child: Text(
+                //             'NEXT FACE',
+                //             style: AppTheme.body(
+                //               fontWeight: FontWeight.bold,
+                //               fontSize: 11,
+                //             ),
+                //           ),
+                //         ),
+                //       ),
+                //     ],
+                //   ),
+                //   const SizedBox(height: 10),
+                // ],
+                Offstage(
+  offstage: kbOpen,   // takes no space while keyboard is open, but stays in the tree
+  child: Column(
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.amber.withOpacity(0.2),
+                foregroundColor: AppTheme.amber,
+                side: BorderSide(color: AppTheme.amber),
+              ),
+              onPressed: () {
+                Navigator.pop(dialogCtx);
+                widget.onPrevFace();
+              },
+              child: Text(
+                'PREV FACE',
+                style: AppTheme.body(fontWeight: FontWeight.bold, fontSize: 11),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.cyan.withOpacity(0.2),
+                foregroundColor: AppTheme.cyan,
+                side: BorderSide(color: AppTheme.cyan),
+              ),
+              onPressed: () {
+                Navigator.pop(dialogCtx);
+                widget.onNextFace();
+              },
+              child: Text(
+                'NEXT FACE',
+                style: AppTheme.body(fontWeight: FontWeight.bold, fontSize: 11),
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+    ],
+  ),
+),
+
+                Row(
                   children: [
-                    Text(
-                      'FACE DIMENSIONS',
-                      style: GoogleFonts.jetBrainsMono(
-                        fontSize: 9,
-                        color: AppTheme.textMid,
-                        letterSpacing: 1.2,
-                      ),
+                    Expanded(
+                      child: _DimField(label: 'WIDTH (m)', controller: _wCtrl),
                     ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.amber.withOpacity(0.2),
-                              foregroundColor: AppTheme.amber,
-                              side: BorderSide(color: AppTheme.amber),
-                            ),
-                            onPressed: () {
-                              _overlay?.remove();
-                              _overlay = null;
-                              setState(() => _open = false);
-                              widget.onPrevFace();
-                            },
-                            child: Text(
-                              'PREV FACE',
-                              style: GoogleFonts.jetBrainsMono(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.cyan.withOpacity(0.2),
-                              foregroundColor: AppTheme.cyan,
-                              side: BorderSide(color: AppTheme.cyan),
-                            ),
-                            onPressed: () {
-                              _overlay?.remove();
-                              _overlay = null;
-                              setState(() => _open = false);
-                              widget.onNextFace();
-                            },
-                            child: Text(
-                              'NEXT FACE',
-                              style: GoogleFonts.jetBrainsMono(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _DimField(
-                            label: 'WIDTH (m)',
-                            controller: _wCtrl,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _DimField(
-                            label: 'HEIGHT (m)',
-                            controller: _hCtrl,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.cyan.withOpacity(0.2),
-                          foregroundColor: AppTheme.cyan,
-                          side: BorderSide(color: AppTheme.cyan),
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                        ),
-                        onPressed: () {
-                          final w = double.tryParse(_wCtrl.text);
-                          final h = double.tryParse(_hCtrl.text);
-                          if (w != null && w > 0 && h != null && h > 0) {
-                            widget.onDimensionsChanged(w, h);
-                          }
-                          _overlay?.remove();
-                          _overlay = null;
-                          setState(() => _open = false);
-                        },
-                        child: Text(
-                          'APPLY DIMENSIONS',
-                          style: GoogleFonts.jetBrainsMono(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _DimField(label: 'HEIGHT (m)', controller: _hCtrl),
                     ),
                   ],
                 ),
-              ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.cyan.withOpacity(0.2),
+                      foregroundColor: AppTheme.cyan,
+                      side: BorderSide(color: AppTheme.cyan),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                    ),
+                    onPressed: () {
+                      final w = double.tryParse(_wCtrl.text);
+                      final h = double.tryParse(_hCtrl.text);
+                      if (w != null && w > 0 && h != null && h > 0) {
+                        widget.onDimensionsChanged(w, h);
+                      }
+                      Navigator.pop(dialogCtx);
+                    },
+                    child: Text(
+                      'APPLY DIMENSIONS',
+                      style: AppTheme.body(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
       );
-      Overlay.of(context).insert(_overlay!);
-      setState(() => _open = true);
-    }
-  }
+    },
+  );
+
+  if (mounted) setState(() => _open = false);
+}
 
   @override
   void dispose() {
@@ -2306,7 +2666,7 @@ class _FaceInputButtonState extends State<_FaceInputButton> {
           children: [
             Positioned.fill(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(12),
                 child: FractionallySizedBox(
                   alignment: Alignment.centerLeft,
                   widthFactor: pct / 100,
@@ -2318,7 +2678,7 @@ class _FaceInputButtonState extends State<_FaceInputButton> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: AppTheme.cyan.withOpacity(_open ? 0.25 : 0.15),
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppTheme.cyan),
               ),
               child: Row(
@@ -2326,7 +2686,7 @@ class _FaceInputButtonState extends State<_FaceInputButton> {
                 children: [
                   Text(
                     '${widget.faceName}  (${widget.currentFace}/${widget.totalFaces})',
-                    style: GoogleFonts.jetBrainsMono(
+                    style: AppTheme.body(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                       color: AppTheme.cyan,
@@ -2335,7 +2695,7 @@ class _FaceInputButtonState extends State<_FaceInputButton> {
                   const SizedBox(width: 6),
                   Text(
                     '${pct.toStringAsFixed(0)}%',
-                    style: GoogleFonts.jetBrainsMono(
+                    style: AppTheme.body(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.cyan.withOpacity(0.8),
@@ -2369,7 +2729,7 @@ class _DimField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: GoogleFonts.jetBrainsMono(
+          style: AppTheme.body(
             fontSize: 8,
             color: AppTheme.textMid,
             letterSpacing: 0.8,
@@ -2379,14 +2739,14 @@ class _DimField extends StatelessWidget {
         TextField(
           controller: controller,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: GoogleFonts.jetBrainsMono(
+          style: AppTheme.body(
             fontSize: 13,
             color: AppTheme.textHi,
           ),
           decoration: InputDecoration(
             isDense: true,
             hintText: '0.0',
-            hintStyle: GoogleFonts.jetBrainsMono(
+            hintStyle: AppTheme.body(
               fontSize: 13,
               color: AppTheme.textLo,
             ),
@@ -2395,11 +2755,11 @@ class _DimField extends StatelessWidget {
               vertical: 6,
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide(color: AppTheme.borderDim),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide(color: AppTheme.cyan),
             ),
             filled: true,
@@ -2430,7 +2790,7 @@ class _DimField extends StatelessWidget {
 //         backgroundColor: AppTheme.bgPanel,
 //         title: Text(
 //           'Edit $cameraName Link',
-//           style: GoogleFonts.barlowCondensed(
+//           style: AppTheme.display(
 //             fontSize: 18,
 //             fontWeight: FontWeight.w700,
 //             color: AppTheme.textHi,
@@ -2446,7 +2806,7 @@ class _DimField extends StatelessWidget {
 //             onPressed: () => Navigator.pop(ctx),
 //             child: Text(
 //               'CANCEL',
-//               style: GoogleFonts.jetBrainsMono(
+//               style: AppTheme.mono(
 //                 fontSize: 11,
 //                 color: AppTheme.textMid,
 //               ),
@@ -2459,7 +2819,7 @@ class _DimField extends StatelessWidget {
 //             },
 //             child: Text(
 //               'SAVE',
-//               style: GoogleFonts.jetBrainsMono(
+//               style: AppTheme.mono(
 //                 fontSize: 11,
 //                 fontWeight: FontWeight.w700,
 //                 color: AppTheme.cyan,
@@ -2568,150 +2928,197 @@ class _TaskConfigScreenState extends State<TaskConfigScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.bgPanel,
-        title: Text(
-          'Edit Building Name',
-          style: GoogleFonts.barlowCondensed(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppTheme.textHi,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        scrollable: true, // 👉 Native Flutter scrolling for keyboards
+        contentPadding: const EdgeInsets.all(24),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+            'Edit Building Name',
+            style: AppTheme.display(
+              fontSize: 25,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.textHi,
           ),
         ),
-        content: GcsTextField(
+       const SizedBox(height:16),
+       GcsTextField(
           controller: ctrl,
           label: 'Building Name',
           hint: 'Enter building name',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              'CANCEL',
-              style: GoogleFonts.jetBrainsMono(
-                fontSize: 11,
-                color: AppTheme.textMid,
-              ),
+       ),
+       const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(
+                    'CANCEL',
+                    style: AppTheme.body(
+                      fontSize: 11,
+                      color: AppTheme.textMid,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                TextButton(
+                  onPressed: () {
+                    onSave(ctrl.text.trim());
+                    Navigator.pop(ctx);
+                  },
+                  child: Text(
+                    'SAVE',
+                    style: AppTheme.body(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.cyan,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-          TextButton(
-            onPressed: () {
-              onSave(ctrl.text.trim());
-              Navigator.pop(ctx);
-            },
-            child: Text(
-              'SAVE',
-              style: GoogleFonts.jetBrainsMono(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.cyan,
-              ),
-            ),
-          ),
-        ],
+          ],
       ),
+    ),
     );
   }
-  Future <void> _editHeight(
+ 
+   Future<void> _editHeight(
     BuildContext context,
-    String currentHeight,
+    String currentName,
     Function(String) onSave,
   ) async {
-    final ctrl = TextEditingController(text: currentHeight);
+    final ctrl = TextEditingController(text: currentName);
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.bgPanel,
-        title: Text(
-          'Edit Building Height',
-          style: GoogleFonts.barlowCondensed(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppTheme.textHi,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        scrollable: true, // 👉 Native Flutter scrolling for keyboards
+        contentPadding: const EdgeInsets.all(24),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+            'Edit Building Height',
+            style: AppTheme.display(
+              fontSize: 25,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.textHi,
           ),
         ),
-        content: GcsTextField(
+       const SizedBox(height:16),
+       GcsTextField(
           controller: ctrl,
           label: 'Building Height',
           hint: 'Enter building height',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              'CANCEL',
-              style: GoogleFonts.jetBrainsMono(
-                fontSize: 11,
-                color: AppTheme.textMid,
-              ),
+       ),
+       const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(
+                    'CANCEL',
+                    style: AppTheme.body(
+                      fontSize: 11,
+                      color: AppTheme.textMid,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                TextButton(
+                  onPressed: () {
+                    onSave(ctrl.text.trim());
+                    Navigator.pop(ctx);
+                  },
+                  child: Text(
+                    'SAVE',
+                    style: AppTheme.body(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.cyan,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-          TextButton(
-            onPressed: () {
-              onSave(ctrl.text.trim());
-              Navigator.pop(ctx);
-            },
-            child: Text(
-              'SAVE',
-              style: GoogleFonts.jetBrainsMono(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.cyan,
-              ),
-            ),
-          ),
-        ],
+          ],
       ),
+    ),
     );
   }
-  Future<void> _editSurface(
+  
+   Future<void> _editSurface(
     BuildContext context,
-    String currentSurface,
+    String currentName,
     Function(String) onSave,
   ) async {
-    final ctrl = TextEditingController(text: currentSurface);
+    final ctrl = TextEditingController(text: currentName);
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.bgPanel,
-        title: Text(
-          'Edit Building Surface',
-          style: GoogleFonts.barlowCondensed(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppTheme.textHi,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        scrollable: true, // 👉 Native Flutter scrolling for keyboards
+        contentPadding: const EdgeInsets.all(24),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+            'Edit Building Surface',
+            style: AppTheme.display(
+              fontSize: 25,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.textHi,
           ),
         ),
-        content: GcsTextField(
+       const SizedBox(height:16),
+       GcsTextField(
           controller: ctrl,
-          label: 'Building Surface',
-          hint: 'Enter building surface',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              'CANCEL',
-              style: GoogleFonts.jetBrainsMono(
-                fontSize: 11,
-                color: AppTheme.textMid,
-              ),
+          label: 'Surface',
+          hint: 'Enter Surface',
+       ),
+       const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(
+                    'CANCEL',
+                    style: AppTheme.body(
+                      fontSize: 11,
+                      color: AppTheme.textMid,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                TextButton(
+                  onPressed: () {
+                    onSave(ctrl.text.trim());
+                    Navigator.pop(ctx);
+                  },
+                  child: Text(
+                    'SAVE',
+                    style: AppTheme.body(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.cyan,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-          TextButton(
-            onPressed: () {
-              onSave(ctrl.text.trim());
-              Navigator.pop(ctx);
-            },
-            child: Text(
-              'SAVE',
-              style: GoogleFonts.jetBrainsMono(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.cyan,
-              ),
-            ),
-          ),
-        ],
+          ],
       ),
+    ),
     );
   }
 
@@ -2727,7 +3134,7 @@ class _TaskConfigScreenState extends State<TaskConfigScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.bgPanel,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         scrollable: true, // 👉 Native Flutter scrolling for keyboards
         contentPadding: const EdgeInsets.all(24),
         content: Column(
@@ -2736,7 +3143,7 @@ class _TaskConfigScreenState extends State<TaskConfigScreen> {
           children: [
             Text(
               'Edit $cameraName Link',
-              style: GoogleFonts.barlowCondensed(
+              style: AppTheme.display(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.textHi,
@@ -2756,7 +3163,7 @@ class _TaskConfigScreenState extends State<TaskConfigScreen> {
                   onPressed: () => Navigator.pop(ctx),
                   child: Text(
                     'CANCEL',
-                    style: GoogleFonts.jetBrainsMono(
+                    style: AppTheme.body(
                       fontSize: 11,
                       color: AppTheme.textMid,
                     ),
@@ -2770,7 +3177,7 @@ class _TaskConfigScreenState extends State<TaskConfigScreen> {
                   },
                   child: Text(
                     'SAVE',
-                    style: GoogleFonts.jetBrainsMono(
+                    style: AppTheme.body(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.cyan,
@@ -2957,7 +3364,7 @@ class _CfgRow extends StatelessWidget {
       children: [
         Text(
           label,
-          style: GoogleFonts.jetBrainsMono(
+          style: AppTheme.body(
             fontSize: 11,
             color: AppTheme.textMid,
           ),
@@ -2974,7 +3381,7 @@ class _CfgRow extends StatelessWidget {
                     value,
                     textAlign: TextAlign.right,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.barlowCondensed(
+                    style: AppTheme.display(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: isEditable ? AppTheme.cyan : AppTheme.textHi,
@@ -3044,9 +3451,13 @@ class _SnapsTabState extends State<_SnapsTab> {
           children: [
             GestureDetector(
               onTap: () {
+                // final bool isIssue = snap.isIssue == true; 
                 showGeneralDialog(
                   context: context,
                   barrierColor: Colors.black.withOpacity(0.95),
+                  // barrierColor: isIssue
+        // ? const Color(0xFF4A0000).withOpacity(0.95)   // dark red for issues
+        // : Colors.black.withOpacity(0.95), 
                   barrierDismissible: true,
                   barrierLabel: 'SnapViewer',
                   pageBuilder: (ctx, _, __) => _SnapshotViewer(
@@ -3057,7 +3468,7 @@ class _SnapsTabState extends State<_SnapsTab> {
                 );
               },
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(14),
                 child: Image.file(File(snap.filePath!), fit: BoxFit.cover),
               ),
             ),
@@ -3105,15 +3516,33 @@ class _SnapsTabState extends State<_SnapsTab> {
               left: 0,
               right: 0,
               child: Container(
-                color: Colors.black54,
+                // color: Colors.black54,
                 padding: const EdgeInsets.all(4),
-                child: Text(
-                  '${snap.cameraName}',
-                  style: const TextStyle(color: Colors.white, fontSize: 9),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                decoration: BoxDecoration(
+                  // color:snap.isIssue == true ? AppTheme.red : Colors.black54,
+                  color:snap.isIssue == true ? const ui.Color.fromARGB(227, 253, 105, 94) : Colors.black54,
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
                 ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (snap.isIssue == true) ...[
+                      const Icon(Icons.warning_amber_rounded, size: 12, color: Colors.white),
+                      const SizedBox(width: 4),
+                    ],
+                    Flexible(
+                      child: Text(
+                        '${snap.cameraName}',
+                        style: const TextStyle(color: Colors.white, fontSize: 9),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                  
+
+                )
               ),
             ),
           ],
@@ -3213,7 +3642,7 @@ class _SnapshotViewerState extends State<_SnapshotViewer> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: Colors.black.withOpacity(0.65),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: Colors.white24),
                   ),
                   child: Column(
@@ -3222,7 +3651,7 @@ class _SnapshotViewerState extends State<_SnapshotViewer> {
                     children: [
                       Text(
                         'FILE INFO',
-                        style: GoogleFonts.jetBrainsMono(
+                        style: AppTheme.body(
                           color: AppTheme.cyan,
                           fontWeight: FontWeight.bold,
                           fontSize: 12,
@@ -3247,6 +3676,14 @@ class _SnapshotViewerState extends State<_SnapshotViewer> {
                         'Location: No Info',
                         style: TextStyle(color: Colors.white, fontSize: 11),
                       ),
+                      Text(
+                        // 'Issue:  ${widget.snap.isIssue == true ? "Yes" : "No"}',
+                        'Issue: ${widget.snap.isIssue ? (widget.snap.issueDescription ?? "Yes") : "No"}',
+                        style: const TextStyle(
+                          color: Colors.red,
+                          fontSize: 11,
+                        ),
+                      )
                     ],
                   ),
                 ),
@@ -3416,7 +3853,7 @@ class _VideosTabState extends State<_VideosTab> {
               width: 60,
               height: 60,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(12),
                 child: isValidFile
                     ? _VideoThumbnail(videoPath: video.filePath!)
                     : Container(
@@ -3780,7 +4217,7 @@ class _VideoViewerState extends State<_VideoViewer> {
                           Expanded(
                             child: Text(
                               fileName,
-                              style: GoogleFonts.jetBrainsMono(
+                              style: AppTheme.body(
                                 color: AppTheme.cyan,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -4124,7 +4561,7 @@ class _AlertsTab extends StatelessWidget {
 //   //       backgroundColor: AppTheme.bgPanel,
 //   //       title: Text(
 //   //         'Configure Water Tank',
-//   //         style: GoogleFonts.barlowCondensed(
+//   //         style: AppTheme.display(
 //   //           fontSize: 22,
 //   //           fontWeight: FontWeight.w700,
 //   //           color: AppTheme.textHi,
@@ -4140,7 +4577,7 @@ class _AlertsTab extends StatelessWidget {
 //   //       actions: [
 //   //         TextButton(
 //   //           onPressed: () => Navigator.pop(ctx),
-//   //           child: Text('CANCEL', style: GoogleFonts.jetBrainsMono(fontSize: 11, color: AppTheme.textMid)),
+//   //           child: Text('CANCEL', style: AppTheme.mono(fontSize: 11, color: AppTheme.textMid)),
 //   //         ),
 //   //         TextButton(
 //   //           onPressed: () {
@@ -4153,7 +4590,7 @@ class _AlertsTab extends StatelessWidget {
 //   //             }
 //   //             Navigator.pop(ctx);
 //   //           },
-//   //           child: Text('SAVE TANK', style: GoogleFonts.jetBrainsMono(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.cyan)),
+//   //           child: Text('SAVE TANK', style: AppTheme.mono(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.cyan)),
 //   //         ),
 //   //       ],
 //   //     ),
@@ -4179,7 +4616,7 @@ class _AlertsTab extends StatelessWidget {
 //   //             children: [
 //   //               Text(
 //   //                 'Configure Water Tank',
-//   //                 style: GoogleFonts.barlowCondensed(
+//   //                 style: AppTheme.display(
 //   //                   fontSize: 22,
 //   //                   fontWeight: FontWeight.w700,
 //   //                   color: AppTheme.textHi,
@@ -4199,7 +4636,7 @@ class _AlertsTab extends StatelessWidget {
 //   //                 children: [
 //   //                   TextButton(
 //   //                     onPressed: () => Navigator.pop(ctx),
-//   //                     child: Text('CANCEL', style: GoogleFonts.jetBrainsMono(fontSize: 11, color: AppTheme.textMid)),
+//   //                     child: Text('CANCEL', style: AppTheme.mono(fontSize: 11, color: AppTheme.textMid)),
 //   //                   ),
 //   //                   const SizedBox(width: 12),
 //   //                   TextButton(
@@ -4213,7 +4650,7 @@ class _AlertsTab extends StatelessWidget {
 //   //                       }
 //   //                       Navigator.pop(ctx);
 //   //                     },
-//   //                     child: Text('SAVE TANK', style: GoogleFonts.jetBrainsMono(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.cyan)),
+//   //                     child: Text('SAVE TANK', style: AppTheme.mono(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.cyan)),
 //   //                   ),
 //   //                 ],
 //   //               ),
@@ -4240,7 +4677,7 @@ class _AlertsTab extends StatelessWidget {
 //           children: [
 //             Text(
 //               'Configure Water Tank',
-//               style: GoogleFonts.barlowCondensed(
+//               style: AppTheme.display(
 //                 fontSize: 22,
 //                 fontWeight: FontWeight.w700,
 //                 color: AppTheme.textHi,
@@ -4260,7 +4697,7 @@ class _AlertsTab extends StatelessWidget {
 //               children: [
 //                 TextButton(
 //                   onPressed: () => Navigator.pop(ctx),
-//                   child: Text('CANCEL', style: GoogleFonts.jetBrainsMono(fontSize: 11, color: AppTheme.textMid)),
+//                   child: Text('CANCEL', style: AppTheme.mono(fontSize: 11, color: AppTheme.textMid)),
 //                 ),
 //                 const SizedBox(width: 12),
 //                 ElevatedButton(
@@ -4280,7 +4717,7 @@ class _AlertsTab extends StatelessWidget {
 //                     }
 //                     Navigator.pop(ctx);
 //                   },
-//                   child: Text('SAVE TANK', style: GoogleFonts.jetBrainsMono(fontSize: 11, fontWeight: FontWeight.w700)),
+//                   child: Text('SAVE TANK', style: AppTheme.mono(fontSize: 11, fontWeight: FontWeight.w700)),
 //                 ),
 //               ],
 //             ),
@@ -5216,7 +5653,7 @@ class _AlertsTab extends StatelessWidget {
 //                     const SizedBox(height: 2),
 //                     Text(
 //                       t.label,
-//                       style: GoogleFonts.jetBrainsMono(
+//                       style: AppTheme.mono(
 //                         fontSize: 8,
 //                         fontWeight: active ? FontWeight.w700 : FontWeight.w400,
 //                         color: active ? AppTheme.cyan : AppTheme.textLo,
@@ -5495,7 +5932,7 @@ class _AlertsTab extends StatelessWidget {
 //         children: [
 //           Text(
 //             title,
-//             style: GoogleFonts.jetBrainsMono(
+//             style: AppTheme.mono(
 //               fontSize: 9,
 //               color: AppTheme.textMid,
 //               letterSpacing: 1,
@@ -5524,7 +5961,7 @@ class _AlertsTab extends StatelessWidget {
 //                             : maxY >= 1
 //                                 ? val.toStringAsFixed(1)
 //                                 : val.toStringAsFixed(2),
-//                         style: GoogleFonts.jetBrainsMono(
+//                         style: AppTheme.mono(
 //                             fontSize: 8, color: AppTheme.textLo),
 //                       ),
 //                     ),
@@ -5540,7 +5977,7 @@ class _AlertsTab extends StatelessWidget {
 //                         final label = isHalf ? '$hourPart.30' : '$hourPart';
 //                         return Text(
 //                           label,
-//                           style: GoogleFonts.jetBrainsMono(
+//                           style: AppTheme.mono(
 //                             fontSize: 8,
 //                             color: AppTheme.textLo,
 //                           ),
@@ -5688,7 +6125,7 @@ class _AlertsTab extends StatelessWidget {
 //                 ),
 //                 child: Text(
 //                   'STRIP ${currentStrip + 1}/$totalStrips',
-//                   style: GoogleFonts.jetBrainsMono(
+//                   style: AppTheme.mono(
 //                     fontSize: 10,
 //                     fontWeight: FontWeight.bold,
 //                     color: AppTheme.amber,
@@ -5700,7 +6137,7 @@ class _AlertsTab extends StatelessWidget {
 
 //               Text(
 //                 '↑$upCount ↓$downCount',
-//                 style: GoogleFonts.jetBrainsMono(
+//                 style: AppTheme.mono(
 //                   color: AppTheme.green,
 //                   fontWeight: FontWeight.bold,
 //                   fontSize: 14,
@@ -5760,7 +6197,7 @@ class _AlertsTab extends StatelessWidget {
 //                           quarterTurns: 3,
 //                           child: Text(
 //                             'height: ${faceHeight.toStringAsFixed(0)}m',
-//                             style: GoogleFonts.jetBrainsMono(
+//                             style: AppTheme.mono(
 //                               fontSize: 11,
 //                               color: AppTheme.cyan,
 //                               letterSpacing: 1.5,
@@ -5866,7 +6303,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                 Text(
 //                                 //                   'ALTITUDE',
 //                                 //                   style:
-//                                 //                       GoogleFonts.jetBrainsMono(
+//                                 //                       AppTheme.mono(
 //                                 //                         fontSize: 9,
 //                                 //                         color: AppTheme.textMid,
 //                                 //                         letterSpacing: 1.2,
@@ -5887,7 +6324,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                         1,
 //                                 //                       ),
 //                                 //                       style:
-//                                 //                           GoogleFonts.jetBrainsMono(
+//                                 //                           AppTheme.mono(
 //                                 //                             fontSize: 22,
 //                                 //                             fontWeight:
 //                                 //                                 FontWeight.bold,
@@ -5899,7 +6336,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                     Text(
 //                                 //                       'm',
 //                                 //                       style:
-//                                 //                           GoogleFonts.jetBrainsMono(
+//                                 //                           AppTheme.mono(
 //                                 //                             fontSize: 11,
 //                                 //                             color: AppTheme
 //                                 //                                 .textMid,
@@ -5927,7 +6364,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                 Text(
 //                                 //                   'WIDTH',
 //                                 //                   style:
-//                                 //                       GoogleFonts.jetBrainsMono(
+//                                 //                       AppTheme.mono(
 //                                 //                         fontSize: 9,
 //                                 //                         color: AppTheme.textMid,
 //                                 //                         letterSpacing: 1.2,
@@ -5946,7 +6383,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                     Text(
 //                                 //                       totalWidthCovered.toStringAsFixed(1),
 //                                 //                       style:
-//                                 //                           GoogleFonts.jetBrainsMono(
+//                                 //                           AppTheme.mono(
 //                                 //                             fontSize: 22,
 //                                 //                             fontWeight: FontWeight.bold,
 //                                 //                             color: AppTheme.cyan,
@@ -5956,7 +6393,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                     Text(
 //                                 //                       'm',
 //                                 //                       style:
-//                                 //                           GoogleFonts.jetBrainsMono(
+//                                 //                           AppTheme.mono(
 //                                 //                             fontSize: 11,
 //                                 //                             color: AppTheme
 //                                 //                                 .textMid,
@@ -5979,7 +6416,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                 Text(
 //                                 //                   '${pct.toStringAsFixed(0)}% from roof',
 //                                 //                   style:
-//                                 //                       GoogleFonts.jetBrainsMono(
+//                                 //                       AppTheme.mono(
 //                                 //                         fontSize: 9,
 //                                 //                         color: AppTheme.cyan,
 //                                 //                       ),
@@ -5987,7 +6424,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                 Text(
 //                                 //                   '↓ ${currentY.toStringAsFixed(1)}m from top',
 //                                 //                   style:
-//                                 //                       GoogleFonts.jetBrainsMono(
+//                                 //                       AppTheme.mono(
 //                                 //                         fontSize: 9,
 //                                 //                         color: AppTheme.textMid,
 //                                 //                       ),
@@ -6002,7 +6439,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                 Text(
 //                                 //                   '${widthCoveredPct.toStringAsFixed(0)}% covered',
 //                                 //                   style:
-//                                 //                       GoogleFonts.jetBrainsMono(
+//                                 //                       AppTheme.mono(
 //                                 //                         fontSize: 9,
 //                                 //                         color: AppTheme.cyan,
 //                                 //                       ),
@@ -6010,7 +6447,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                 Text(
 //                                 //                   '← ${widthRemaining.toStringAsFixed(1)}m left',
 //                                 //                   style:
-//                                 //                       GoogleFonts.jetBrainsMono(
+//                                 //                       AppTheme.mono(
 //                                 //                         fontSize: 9,
 //                                 //                         color: AppTheme.textMid,
 //                                 //                       ),
@@ -6056,7 +6493,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   'ALTITUDE',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.textMid,
 //                                                         letterSpacing: 1.2,
@@ -6077,7 +6514,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                         1,
 //                                                       ),
 //                                                       style:
-//                                                           GoogleFonts.jetBrainsMono(
+//                                                           AppTheme.mono(
 //                                                             fontSize: 22,
 //                                                             fontWeight:
 //                                                                 FontWeight.bold,
@@ -6089,7 +6526,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                     Text(
 //                                                       'm',
 //                                                       style:
-//                                                           GoogleFonts.jetBrainsMono(
+//                                                           AppTheme.mono(
 //                                                             fontSize: 11,
 //                                                             color: AppTheme
 //                                                                 .textMid,
@@ -6117,7 +6554,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   'WIDTH',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.textMid,
 //                                                         letterSpacing: 1.2,
@@ -6136,7 +6573,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                     Text(
 //                                                       totalWidthCovered.toStringAsFixed(1),
 //                                                       style:
-//                                                           GoogleFonts.jetBrainsMono(
+//                                                           AppTheme.mono(
 //                                                             fontSize: 22,
 //                                                             fontWeight: FontWeight.bold,
 //                                                             color: AppTheme.cyan,
@@ -6146,7 +6583,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                     Text(
 //                                                       'm',
 //                                                       style:
-//                                                           GoogleFonts.jetBrainsMono(
+//                                                           AppTheme.mono(
 //                                                             fontSize: 11,
 //                                                             color: AppTheme
 //                                                                 .textMid,
@@ -6169,7 +6606,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   '${pct.toStringAsFixed(0)}% from roof',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.cyan,
 //                                                       ),
@@ -6177,7 +6614,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   '↓ ${currentY.toStringAsFixed(1)}m from top',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.textMid,
 //                                                       ),
@@ -6192,7 +6629,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   '${widthCoveredPct.toStringAsFixed(0)}% covered',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.cyan,
 //                                                       ),
@@ -6200,7 +6637,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   '← ${widthRemaining.toStringAsFixed(1)}m left',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.textMid,
 //                                                       ),
@@ -6230,7 +6667,7 @@ class _AlertsTab extends StatelessWidget {
 //                   ),
 //                   child: Text(
 //                     'width: ${faceWidth.toStringAsFixed(1)}m',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       fontSize: 11,
 //                       color: AppTheme.amber,
 //                       letterSpacing: 1.5,
@@ -6488,7 +6925,7 @@ class _AlertsTab extends StatelessWidget {
 //   //             children: [
 //   //               Text(
 //   //                 'Face Dimensions',
-//   //                 style: GoogleFonts.barlowCondensed(
+//   //                 style: AppTheme.display(
 //   //                   fontSize: 22,
 //   //                   fontWeight: FontWeight.w700,
 //   //                   color: AppTheme.textHi,
@@ -6510,7 +6947,7 @@ class _AlertsTab extends StatelessWidget {
 //   //                       },
 //   //                       child: Text(
 //   //                         'PREV FACE',
-//   //                         style: GoogleFonts.jetBrainsMono(
+//   //                         style: AppTheme.mono(
 //   //                           fontWeight: FontWeight.bold,
 //   //                           fontSize: 11,
 //   //                         ),
@@ -6531,7 +6968,7 @@ class _AlertsTab extends StatelessWidget {
 //   //                       },
 //   //                       child: Text(
 //   //                         'NEXT FACE',
-//   //                         style: GoogleFonts.jetBrainsMono(
+//   //                         style: AppTheme.mono(
 //   //                           fontWeight: FontWeight.bold,
 //   //                           fontSize: 11,
 //   //                         ),
@@ -6564,7 +7001,7 @@ class _AlertsTab extends StatelessWidget {
 //   //                 children: [
 //   //                   TextButton(
 //   //                     onPressed: () => Navigator.pop(ctx),
-//   //                     child: Text('CANCEL', style: GoogleFonts.jetBrainsMono(fontSize: 11, color: AppTheme.textMid)),
+//   //                     child: Text('CANCEL', style: AppTheme.mono(fontSize: 11, color: AppTheme.textMid)),
 //   //                   ),
 //   //                   const SizedBox(width: 12),
 //   //                   TextButton(
@@ -6576,7 +7013,7 @@ class _AlertsTab extends StatelessWidget {
 //   //                       }
 //   //                       Navigator.pop(ctx);
 //   //                     },
-//   //                     child: Text('APPLY DIMENSIONS', style: GoogleFonts.jetBrainsMono(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.cyan)),
+//   //                     child: Text('APPLY DIMENSIONS', style: AppTheme.mono(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.cyan)),
 //   //                   ),
 //   //                 ],
 //   //               ),
@@ -6605,7 +7042,7 @@ class _AlertsTab extends StatelessWidget {
 //           children: [
 //             Text(
 //               'Face Dimensions',
-//               style: GoogleFonts.barlowCondensed(
+//               style: AppTheme.display(
 //                 fontSize: 22,
 //                 fontWeight: FontWeight.w700,
 //                 color: AppTheme.textHi,
@@ -6628,7 +7065,7 @@ class _AlertsTab extends StatelessWidget {
 //                     },
 //                     child: Text(
 //                       'PREV FACE',
-//                       style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.bold, fontSize: 11),
+//                       style: AppTheme.mono(fontWeight: FontWeight.bold, fontSize: 11),
 //                     ),
 //                   ),
 //                 ),
@@ -6647,7 +7084,7 @@ class _AlertsTab extends StatelessWidget {
 //                     },
 //                     child: Text(
 //                       'NEXT FACE',
-//                       style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.bold, fontSize: 11),
+//                       style: AppTheme.mono(fontWeight: FontWeight.bold, fontSize: 11),
 //                     ),
 //                   ),
 //                 ),
@@ -6677,7 +7114,7 @@ class _AlertsTab extends StatelessWidget {
 //               children: [
 //                 TextButton(
 //                   onPressed: () => Navigator.pop(ctx),
-//                   child: Text('CANCEL', style: GoogleFonts.jetBrainsMono(fontSize: 11, color: AppTheme.textMid)),
+//                   child: Text('CANCEL', style: AppTheme.mono(fontSize: 11, color: AppTheme.textMid)),
 //                 ),
 //                 const SizedBox(width: 12),
 //                 ElevatedButton(
@@ -6695,7 +7132,7 @@ class _AlertsTab extends StatelessWidget {
 //                     }
 //                     Navigator.pop(ctx);
 //                   },
-//                   child: Text('APPLY', style: GoogleFonts.jetBrainsMono(fontSize: 11, fontWeight: FontWeight.w700)),
+//                   child: Text('APPLY', style: AppTheme.mono(fontSize: 11, fontWeight: FontWeight.w700)),
 //                 ),
 //               ],
 //             ),
@@ -6737,7 +7174,7 @@ class _AlertsTab extends StatelessWidget {
 //                   children: [
 //                     Text(
 //                       'FACE DIMENSIONS',
-//                       style: GoogleFonts.jetBrainsMono(
+//                       style: AppTheme.mono(
 //                         fontSize: 9,
 //                         color: AppTheme.textMid,
 //                         letterSpacing: 1.2,
@@ -6761,7 +7198,7 @@ class _AlertsTab extends StatelessWidget {
 //                             },
 //                             child: Text(
 //                               'PREV FACE',
-//                               style: GoogleFonts.jetBrainsMono(
+//                               style: AppTheme.mono(
 //                                 fontWeight: FontWeight.bold,
 //                                 fontSize: 11,
 //                               ),
@@ -6784,7 +7221,7 @@ class _AlertsTab extends StatelessWidget {
 //                             },
 //                             child: Text(
 //                               'NEXT FACE',
-//                               style: GoogleFonts.jetBrainsMono(
+//                               style: AppTheme.mono(
 //                                 fontWeight: FontWeight.bold,
 //                                 fontSize: 11,
 //                               ),
@@ -6833,7 +7270,7 @@ class _AlertsTab extends StatelessWidget {
 //                         },
 //                         child: Text(
 //                           'APPLY DIMENSIONS',
-//                           style: GoogleFonts.jetBrainsMono(
+//                           style: AppTheme.mono(
 //                             fontWeight: FontWeight.bold,
 //                             fontSize: 11,
 //                           ),
@@ -6892,7 +7329,7 @@ class _AlertsTab extends StatelessWidget {
 //                 children: [
 //                   Text(
 //                     '${widget.faceName}  (${widget.currentFace}/${widget.totalFaces})',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       fontSize: 11,
 //                       fontWeight: FontWeight.bold,
 //                       color: AppTheme.cyan,
@@ -6901,7 +7338,7 @@ class _AlertsTab extends StatelessWidget {
 //                   const SizedBox(width: 6),
 //                   Text(
 //                     '${pct.toStringAsFixed(0)}%',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       fontSize: 11,
 //                       fontWeight: FontWeight.w700,
 //                       color: AppTheme.cyan.withOpacity(0.8),
@@ -6935,7 +7372,7 @@ class _AlertsTab extends StatelessWidget {
 //       children: [
 //         Text(
 //           label,
-//           style: GoogleFonts.jetBrainsMono(
+//           style: AppTheme.mono(
 //             fontSize: 8,
 //             color: AppTheme.textMid,
 //             letterSpacing: 0.8,
@@ -6945,14 +7382,14 @@ class _AlertsTab extends StatelessWidget {
 //         TextField(
 //           controller: controller,
 //           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-//           style: GoogleFonts.jetBrainsMono(
+//           style: AppTheme.mono(
 //             fontSize: 13,
 //             color: AppTheme.textHi,
 //           ),
 //           decoration: InputDecoration(
 //             isDense: true,
 //             hintText: '0.0',
-//             hintStyle: GoogleFonts.jetBrainsMono(
+//             hintStyle: AppTheme.mono(
 //               fontSize: 13,
 //               color: AppTheme.textLo,
 //             ),
@@ -6996,7 +7433,7 @@ class _AlertsTab extends StatelessWidget {
   //       backgroundColor: AppTheme.bgPanel,
   //       title: Text(
   //         'Edit $cameraName Link',
-  //         style: GoogleFonts.barlowCondensed(
+  //         style: AppTheme.display(
   //           fontSize: 18,
   //           fontWeight: FontWeight.w700,
   //           color: AppTheme.textHi,
@@ -7012,7 +7449,7 @@ class _AlertsTab extends StatelessWidget {
   //           onPressed: () => Navigator.pop(ctx),
   //           child: Text(
   //             'CANCEL',
-  //             style: GoogleFonts.jetBrainsMono(
+  //             style: AppTheme.mono(
   //               fontSize: 11,
   //               color: AppTheme.textMid,
   //             ),
@@ -7025,7 +7462,7 @@ class _AlertsTab extends StatelessWidget {
   //           },
   //           child: Text(
   //             'SAVE',
-  //             style: GoogleFonts.jetBrainsMono(
+  //             style: AppTheme.mono(
   //               fontSize: 11,
   //               fontWeight: FontWeight.w700,
   //               color: AppTheme.cyan,
@@ -7126,7 +7563,7 @@ class _AlertsTab extends StatelessWidget {
 // //       children: [
 // //         Text(
 // //           label,
-// //           style: GoogleFonts.jetBrainsMono(
+// //           style: AppTheme.mono(
 // //             fontSize: 11,
 // //             color: AppTheme.textMid,
 // //           ),
@@ -7143,7 +7580,7 @@ class _AlertsTab extends StatelessWidget {
 // //                     value,
 // //                     textAlign: TextAlign.right,
 // //                     overflow: TextOverflow.ellipsis,
-// //                     style: GoogleFonts.barlowCondensed(
+// //                     style: AppTheme.display(
 // //                       fontSize: 14,
 // //                       fontWeight: FontWeight.w600,
 // //                       color: isEditable ? AppTheme.cyan : AppTheme.textHi,
@@ -7494,7 +7931,7 @@ class _AlertsTab extends StatelessWidget {
 //                     children: [
 //                       Text(
 //                         'FILE INFO',
-//                         style: GoogleFonts.jetBrainsMono(
+//                         style: AppTheme.mono(
 //                           color: AppTheme.cyan,
 //                           fontWeight: FontWeight.bold,
 //                           fontSize: 12,
@@ -8052,7 +8489,7 @@ class _AlertsTab extends StatelessWidget {
 //                           Expanded(
 //                             child: Text(
 //                               fileName,
-//                               style: GoogleFonts.jetBrainsMono(
+//                               style: AppTheme.mono(
 //                                 color: AppTheme.cyan,
 //                                 fontWeight: FontWeight.bold,
 //                               ),
@@ -8322,7 +8759,7 @@ class _AlertsTab extends StatelessWidget {
 //   //       backgroundColor: AppTheme.bgPanel,
 //   //       title: Text(
 //   //         'Edit $cameraName Link',
-//   //         style: GoogleFonts.barlowCondensed(
+//   //         style: AppTheme.display(
 //   //           fontSize: 18,
 //   //           fontWeight: FontWeight.w700,
 //   //           color: AppTheme.textHi,
@@ -8338,7 +8775,7 @@ class _AlertsTab extends StatelessWidget {
 //   //           onPressed: () => Navigator.pop(ctx),
 //   //           child: Text(
 //   //             'CANCEL',
-//   //             style: GoogleFonts.jetBrainsMono(
+//   //             style: AppTheme.mono(
 //   //               fontSize: 11,
 //   //               color: AppTheme.textMid,
 //   //             ),
@@ -8351,7 +8788,7 @@ class _AlertsTab extends StatelessWidget {
 //   //           },
 //   //           child: Text(
 //   //             'SAVE',
-//   //             style: GoogleFonts.jetBrainsMono(
+//   //             style: AppTheme.mono(
 //   //               fontSize: 11,
 //   //               fontWeight: FontWeight.w700,
 //   //               color: AppTheme.cyan,
@@ -8376,7 +8813,7 @@ class _AlertsTab extends StatelessWidget {
 //         backgroundColor: AppTheme.bgPanel,
 //         title: Text(
 //           'Edit Building Name',
-//           style: GoogleFonts.barlowCondensed(
+//           style: AppTheme.display(
 //             fontSize: 18,
 //             fontWeight: FontWeight.w700,
 //             color: AppTheme.textHi,
@@ -8392,7 +8829,7 @@ class _AlertsTab extends StatelessWidget {
 //             onPressed: () => Navigator.pop(ctx),
 //             child: Text(
 //               'CANCEL',
-//               style: GoogleFonts.jetBrainsMono(
+//               style: AppTheme.mono(
 //                 fontSize: 11,
 //                 color: AppTheme.textMid,
 //               ),
@@ -8405,7 +8842,7 @@ class _AlertsTab extends StatelessWidget {
 //             },
 //             child: Text(
 //               'SAVE',
-//               style: GoogleFonts.jetBrainsMono(
+//               style: AppTheme.mono(
 //                 fontSize: 11,
 //                 fontWeight: FontWeight.w700,
 //                 color: AppTheme.cyan,
@@ -8428,7 +8865,7 @@ class _AlertsTab extends StatelessWidget {
 //         backgroundColor: AppTheme.bgPanel,
 //         title: Text(
 //           'Edit Building Height',
-//           style: GoogleFonts.barlowCondensed(
+//           style: AppTheme.display(
 //             fontSize: 18,
 //             fontWeight: FontWeight.w700,
 //             color: AppTheme.textHi,
@@ -8444,7 +8881,7 @@ class _AlertsTab extends StatelessWidget {
 //             onPressed: () => Navigator.pop(ctx),
 //             child: Text(
 //               'CANCEL',
-//               style: GoogleFonts.jetBrainsMono(
+//               style: AppTheme.mono(
 //                 fontSize: 11,
 //                 color: AppTheme.textMid,
 //               ),
@@ -8457,7 +8894,7 @@ class _AlertsTab extends StatelessWidget {
 //             },
 //             child: Text(
 //               'SAVE',
-//               style: GoogleFonts.jetBrainsMono(
+//               style: AppTheme.mono(
 //                 fontSize: 11,
 //                 fontWeight: FontWeight.w700,
 //                 color: AppTheme.cyan,
@@ -8480,7 +8917,7 @@ class _AlertsTab extends StatelessWidget {
 //         backgroundColor: AppTheme.bgPanel,
 //         title: Text(
 //           'Edit Building Surface',
-//           style: GoogleFonts.barlowCondensed(
+//           style: AppTheme.display(
 //             fontSize: 18,
 //             fontWeight: FontWeight.w700,
 //             color: AppTheme.textHi,
@@ -8496,7 +8933,7 @@ class _AlertsTab extends StatelessWidget {
 //             onPressed: () => Navigator.pop(ctx),
 //             child: Text(
 //               'CANCEL',
-//               style: GoogleFonts.jetBrainsMono(
+//               style: AppTheme.mono(
 //                 fontSize: 11,
 //                 color: AppTheme.textMid,
 //               ),
@@ -8509,7 +8946,7 @@ class _AlertsTab extends StatelessWidget {
 //             },
 //             child: Text(
 //               'SAVE',
-//               style: GoogleFonts.jetBrainsMono(
+//               style: AppTheme.mono(
 //                 fontSize: 11,
 //                 fontWeight: FontWeight.w700,
 //                 color: AppTheme.cyan,
@@ -8541,7 +8978,7 @@ class _AlertsTab extends StatelessWidget {
 //           children: [
 //             Text(
 //               'Edit $cameraName Link',
-//               style: GoogleFonts.barlowCondensed(
+//               style: AppTheme.display(
 //                 fontSize: 18,
 //                 fontWeight: FontWeight.w700,
 //                 color: AppTheme.textHi,
@@ -8561,7 +8998,7 @@ class _AlertsTab extends StatelessWidget {
 //                   onPressed: () => Navigator.pop(ctx),
 //                   child: Text(
 //                     'CANCEL',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       fontSize: 11,
 //                       color: AppTheme.textMid,
 //                     ),
@@ -8575,7 +9012,7 @@ class _AlertsTab extends StatelessWidget {
 //                   },
 //                   child: Text(
 //                     'SAVE',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       fontSize: 11,
 //                       fontWeight: FontWeight.w700,
 //                       color: AppTheme.cyan,
@@ -8613,7 +9050,7 @@ class _AlertsTab extends StatelessWidget {
 //   //             children: [
 //   //               Text(
 //   //                 'Edit $cameraName Link',
-//   //                 style: GoogleFonts.barlowCondensed(
+//   //                 style: AppTheme.display(
 //   //                   fontSize: 18,
 //   //                   fontWeight: FontWeight.w700,
 //   //                   color: AppTheme.textHi,
@@ -8633,7 +9070,7 @@ class _AlertsTab extends StatelessWidget {
 //   //                     onPressed: () => Navigator.pop(ctx),
 //   //                     child: Text(
 //   //                       'CANCEL',
-//   //                       style: GoogleFonts.jetBrainsMono(
+//   //                       style: AppTheme.mono(
 //   //                         fontSize: 11,
 //   //                         color: AppTheme.textMid,
 //   //                       ),
@@ -8647,7 +9084,7 @@ class _AlertsTab extends StatelessWidget {
 //   //                     },
 //   //                     child: Text(
 //   //                       'SAVE',
-//   //                       style: GoogleFonts.jetBrainsMono(
+//   //                       style: AppTheme.mono(
 //   //                         fontSize: 11,
 //   //                         fontWeight: FontWeight.w700,
 //   //                         color: AppTheme.cyan,
@@ -8833,7 +9270,7 @@ class _AlertsTab extends StatelessWidget {
 //       children: [
 //         Text(
 //           label,
-//           style: GoogleFonts.jetBrainsMono(
+//           style: AppTheme.mono(
 //             fontSize: 11,
 //             color: AppTheme.textMid,
 //           ),
@@ -8850,7 +9287,7 @@ class _AlertsTab extends StatelessWidget {
 //                     value,
 //                     textAlign: TextAlign.right,
 //                     overflow: TextOverflow.ellipsis,
-//                     style: GoogleFonts.barlowCondensed(
+//                     style: AppTheme.display(
 //                       fontSize: 14,
 //                       fontWeight: FontWeight.w600,
 //                       color: isEditable ? AppTheme.cyan : AppTheme.textHi,
@@ -10129,7 +10566,7 @@ class _AlertsTab extends StatelessWidget {
 // //                     const SizedBox(height: 2),
 // //                     Text(
 // //                       t.label,
-// //                       style: GoogleFonts.jetBrainsMono(
+// //                       style: AppTheme.mono(
 // //                         fontSize: 8,
 // //                         fontWeight: active ? FontWeight.w700 : FontWeight.w400,
 // //                         color: active ? AppTheme.cyan : AppTheme.textLo,
@@ -10433,7 +10870,7 @@ class _AlertsTab extends StatelessWidget {
 // //         children: [
 // //           Text(
 // //             title,
-// //             style: GoogleFonts.jetBrainsMono(
+// //             style: AppTheme.mono(
 // //               fontSize: 9,
 // //               color: AppTheme.textMid,
 // //               letterSpacing: 1,
@@ -10456,7 +10893,7 @@ class _AlertsTab extends StatelessWidget {
 // //                 //       reservedSize: 40,
 // //                 //       getTitlesWidget: (val, meta) => Text(
 // //                 //         val.toInt().toString(),
-// //                 //         style: GoogleFonts.jetBrainsMono(
+// //                 //         style: AppTheme.mono(
 // //                 //           fontSize: 8,
 // //                 //           color: AppTheme.textLo,
 // //                 //         ),
@@ -10483,7 +10920,7 @@ class _AlertsTab extends StatelessWidget {
 // //                             : maxY >= 1
 // //                                 ? val.toStringAsFixed(1)
 // //                                 : val.toStringAsFixed(2),
-// //                         style: GoogleFonts.jetBrainsMono(fontSize: 8, color: AppTheme.textLo),
+// //                         style: AppTheme.mono(fontSize: 8, color: AppTheme.textLo),
 // //                       ),
 // //                     ),
 // //                   ),
@@ -10501,7 +10938,7 @@ class _AlertsTab extends StatelessWidget {
 // //                         final hourPart = val.floor();
 // //                         final label = isHalf ? '$hourPart.30' :'$hourPart';
 // //                         return Text(label,
-// //                         style: GoogleFonts.jetBrainsMono(
+// //                         style: AppTheme.mono(
 // //                           fontSize: 8,
 // //                           color: AppTheme.textLo,           
 // //                         ),
@@ -10659,7 +11096,7 @@ class _AlertsTab extends StatelessWidget {
 // //                     ),
 // //                     child: Text(
 // //                       'STRIP ${currentStrip + 1}/$totalStrips',
-// //                       style: GoogleFonts.jetBrainsMono(
+// //                       style: AppTheme.mono(
 // //                         fontSize: 10,
 // //                         fontWeight: FontWeight.bold,
 // //                         color: AppTheme.amber,
@@ -10671,7 +11108,7 @@ class _AlertsTab extends StatelessWidget {
 
 // //                   Text(
 // //                     '↑$upCount ↓$downCount',
-// //                     style: GoogleFonts.jetBrainsMono(
+// //                     style: AppTheme.mono(
 // //                       color: AppTheme.green,
 // //                       fontWeight: FontWeight.bold,
 // //                       fontSize: 14,
@@ -10731,7 +11168,7 @@ class _AlertsTab extends StatelessWidget {
 // //                           quarterTurns: 3,
 // //                           child: Text(
 // //                             'height: ${faceHeight.toStringAsFixed(0)}m',
-// //                             style: GoogleFonts.jetBrainsMono(
+// //                             style: AppTheme.mono(
 // //                               fontSize: 11,
 // //                               color: AppTheme.cyan,
 // //                               letterSpacing: 1.5,
@@ -10848,7 +11285,7 @@ class _AlertsTab extends StatelessWidget {
 // //                                                 Text(
 // //                                                   'ALTITUDE',
 // //                                                   style:
-// //                                                       GoogleFonts.jetBrainsMono(
+// //                                                       AppTheme.mono(
 // //                                                         fontSize: 9,
 // //                                                         color: AppTheme.textMid,
 // //                                                         letterSpacing: 1.2,
@@ -10869,7 +11306,7 @@ class _AlertsTab extends StatelessWidget {
 // //                                                         1,
 // //                                                       ),
 // //                                                       style:
-// //                                                           GoogleFonts.jetBrainsMono(
+// //                                                           AppTheme.mono(
 // //                                                             fontSize: 22,
 // //                                                             fontWeight:
 // //                                                                 FontWeight.bold,
@@ -10881,7 +11318,7 @@ class _AlertsTab extends StatelessWidget {
 // //                                                     Text(
 // //                                                       'm',
 // //                                                       style:
-// //                                                           GoogleFonts.jetBrainsMono(
+// //                                                           AppTheme.mono(
 // //                                                             fontSize: 11,
 // //                                                             color: AppTheme
 // //                                                                 .textMid,
@@ -10909,7 +11346,7 @@ class _AlertsTab extends StatelessWidget {
 // //                                                 Text(
 // //                                                   'WIDTH',
 // //                                                   style:
-// //                                                       GoogleFonts.jetBrainsMono(
+// //                                                       AppTheme.mono(
 // //                                                         fontSize: 9,
 // //                                                         color: AppTheme.textMid,
 // //                                                         letterSpacing: 1.2,
@@ -10930,7 +11367,7 @@ class _AlertsTab extends StatelessWidget {
 // //                                                     //     1,
 // //                                                     //   ),
 // //                                                     //   style:
-// //                                                     //       GoogleFonts.jetBrainsMono(
+// //                                                     //       AppTheme.mono(
 // //                                                     //         fontSize: 22,
 // //                                                     //         fontWeight:
 // //                                                     //             FontWeight.bold,
@@ -10943,7 +11380,7 @@ class _AlertsTab extends StatelessWidget {
 // //                                                       // 👉 FIX 3: Change 'currentX' to 'totalWidthCovered'
 // //                                                       totalWidthCovered.toStringAsFixed(1),
 // //                                                       style:
-// //                                                           GoogleFonts.jetBrainsMono(
+// //                                                           AppTheme.mono(
 // //                                                             fontSize: 22,
 // //                                                             fontWeight: FontWeight.bold,
 // //                                                             color: AppTheme.cyan,
@@ -10953,7 +11390,7 @@ class _AlertsTab extends StatelessWidget {
 // //                                                     Text(
 // //                                                       'm',
 // //                                                       style:
-// //                                                           GoogleFonts.jetBrainsMono(
+// //                                                           AppTheme.mono(
 // //                                                             fontSize: 11,
 // //                                                             color: AppTheme
 // //                                                                 .textMid,
@@ -10976,7 +11413,7 @@ class _AlertsTab extends StatelessWidget {
 // //                                                 Text(
 // //                                                   '${pct.toStringAsFixed(0)}% from roof',
 // //                                                   style:
-// //                                                       GoogleFonts.jetBrainsMono(
+// //                                                       AppTheme.mono(
 // //                                                         fontSize: 9,
 // //                                                         color: AppTheme.cyan,
 // //                                                       ),
@@ -10984,7 +11421,7 @@ class _AlertsTab extends StatelessWidget {
 // //                                                 Text(
 // //                                                   '↓ ${currentY.toStringAsFixed(1)}m from top',
 // //                                                   style:
-// //                                                       GoogleFonts.jetBrainsMono(
+// //                                                       AppTheme.mono(
 // //                                                         fontSize: 9,
 // //                                                         color: AppTheme.textMid,
 // //                                                       ),
@@ -10999,7 +11436,7 @@ class _AlertsTab extends StatelessWidget {
 // //                                                 Text(
 // //                                                   '${widthCoveredPct.toStringAsFixed(0)}% covered',
 // //                                                   style:
-// //                                                       GoogleFonts.jetBrainsMono(
+// //                                                       AppTheme.mono(
 // //                                                         fontSize: 9,
 // //                                                         color: AppTheme.cyan,
 // //                                                       ),
@@ -11007,7 +11444,7 @@ class _AlertsTab extends StatelessWidget {
 // //                                                 Text(
 // //                                                   '← ${widthRemaining.toStringAsFixed(1)}m left',
 // //                                                   style:
-// //                                                       GoogleFonts.jetBrainsMono(
+// //                                                       AppTheme.mono(
 // //                                                         fontSize: 9,
 // //                                                         color: AppTheme.textMid,
 // //                                                       ),
@@ -11037,7 +11474,7 @@ class _AlertsTab extends StatelessWidget {
 // //                   ),
 // //                   child: Text(
 // //                     'width: ${faceWidth.toStringAsFixed(1)}m',
-// //                     style: GoogleFonts.jetBrainsMono(
+// //                     style: AppTheme.mono(
 // //                       fontSize: 11,
 // //                       color: AppTheme.amber,
 // //                       letterSpacing: 1.5,
@@ -11309,7 +11746,7 @@ class _AlertsTab extends StatelessWidget {
 // //                   children: [
 // //                     Text(
 // //                       'FACE DIMENSIONS',
-// //                       style: GoogleFonts.jetBrainsMono(
+// //                       style: AppTheme.mono(
 // //                         fontSize: 9,
 // //                         color: AppTheme.textMid,
 // //                         letterSpacing: 1.2,
@@ -11333,7 +11770,7 @@ class _AlertsTab extends StatelessWidget {
 // //                             },
 // //                             child: Text(
 // //                               'PREV FACE',
-// //                               style: GoogleFonts.jetBrainsMono(
+// //                               style: AppTheme.mono(
 // //                                 fontWeight: FontWeight.bold,
 // //                                 fontSize: 11,
 // //                               ),
@@ -11356,7 +11793,7 @@ class _AlertsTab extends StatelessWidget {
 // //                             },
 // //                             child: Text(
 // //                               'NEXT FACE',
-// //                               style: GoogleFonts.jetBrainsMono(
+// //                               style: AppTheme.mono(
 // //                                 fontWeight: FontWeight.bold,
 // //                                 fontSize: 11,
 // //                               ),
@@ -11405,7 +11842,7 @@ class _AlertsTab extends StatelessWidget {
 // //                         },
 // //                         child: Text(
 // //                           'APPLY DIMENSIONS',
-// //                           style: GoogleFonts.jetBrainsMono(
+// //                           style: AppTheme.mono(
 // //                             fontWeight: FontWeight.bold,
 // //                             fontSize: 11,
 // //                           ),
@@ -11464,7 +11901,7 @@ class _AlertsTab extends StatelessWidget {
 // //                 children: [
 // //                   Text(
 // //                     '${widget.faceName}  (${widget.currentFace}/${widget.totalFaces})',
-// //                     style: GoogleFonts.jetBrainsMono(
+// //                     style: AppTheme.mono(
 // //                       fontSize: 11,
 // //                       fontWeight: FontWeight.bold,
 // //                       color: AppTheme.cyan,
@@ -11473,7 +11910,7 @@ class _AlertsTab extends StatelessWidget {
 // //                   const SizedBox(width: 6),
 // //                   Text(
 // //                     '${pct.toStringAsFixed(0)}%',
-// //                     style: GoogleFonts.jetBrainsMono(
+// //                     style: AppTheme.mono(
 // //                       fontSize: 11,
 // //                       fontWeight: FontWeight.w700,
 // //                       color: AppTheme.cyan.withOpacity(0.8),
@@ -11507,7 +11944,7 @@ class _AlertsTab extends StatelessWidget {
 // //       children: [
 // //         Text(
 // //           label,
-// //           style: GoogleFonts.jetBrainsMono(
+// //           style: AppTheme.mono(
 // //             fontSize: 8,
 // //             color: AppTheme.textMid,
 // //             letterSpacing: 0.8,
@@ -11517,14 +11954,14 @@ class _AlertsTab extends StatelessWidget {
 // //         TextField(
 // //           controller: controller,
 // //           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-// //           style: GoogleFonts.jetBrainsMono(
+// //           style: AppTheme.mono(
 // //             fontSize: 13,
 // //             color: AppTheme.textHi,
 // //           ),
 // //           decoration: InputDecoration(
 // //             isDense: true,
 // //             hintText: '0.0',
-// //             hintStyle: GoogleFonts.jetBrainsMono(
+// //             hintStyle: AppTheme.mono(
 // //               fontSize: 13,
 // //               color: AppTheme.textLo,
 // //             ),
@@ -11568,7 +12005,7 @@ class _AlertsTab extends StatelessWidget {
 // //         backgroundColor: AppTheme.bgPanel,
 // //         title: Text(
 // //           'Edit $cameraName Link',
-// //           style: GoogleFonts.barlowCondensed(
+// //           style: AppTheme.display(
 // //             fontSize: 18,
 // //             fontWeight: FontWeight.w700,
 // //             color: AppTheme.textHi,
@@ -11584,7 +12021,7 @@ class _AlertsTab extends StatelessWidget {
 // //             onPressed: () => Navigator.pop(ctx),
 // //             child: Text(
 // //               'CANCEL',
-// //               style: GoogleFonts.jetBrainsMono(
+// //               style: AppTheme.mono(
 // //                 fontSize: 11,
 // //                 color: AppTheme.textMid,
 // //               ),
@@ -11597,7 +12034,7 @@ class _AlertsTab extends StatelessWidget {
 // //             },
 // //             child: Text(
 // //               'SAVE',
-// //               style: GoogleFonts.jetBrainsMono(
+// //               style: AppTheme.mono(
 // //                 fontSize: 11,
 // //                 fontWeight: FontWeight.w700,
 // //                 color: AppTheme.cyan,
@@ -11698,7 +12135,7 @@ class _AlertsTab extends StatelessWidget {
 // //       children: [
 // //         Text(
 // //           label,
-// //           style: GoogleFonts.jetBrainsMono(
+// //           style: AppTheme.mono(
 // //             fontSize: 11,
 // //             color: AppTheme.textMid,
 // //           ),
@@ -11715,7 +12152,7 @@ class _AlertsTab extends StatelessWidget {
 // //                     value,
 // //                     textAlign: TextAlign.right,
 // //                     overflow: TextOverflow.ellipsis,
-// //                     style: GoogleFonts.barlowCondensed(
+// //                     style: AppTheme.display(
 // //                       fontSize: 14,
 // //                       fontWeight: FontWeight.w600,
 // //                       color: isEditable ? AppTheme.cyan : AppTheme.textHi,
@@ -11963,7 +12400,7 @@ class _AlertsTab extends StatelessWidget {
 // //                     children: [
 // //                       Text(
 // //                         'FILE INFO',
-// //                         style: GoogleFonts.jetBrainsMono(
+// //                         style: AppTheme.mono(
 // //                           color: AppTheme.cyan,
 // //                           fontWeight: FontWeight.bold,
 // //                           fontSize: 12,
@@ -12521,7 +12958,7 @@ class _AlertsTab extends StatelessWidget {
 // //                           Expanded(
 // //                             child: Text(
 // //                               fileName,
-// //                               style: GoogleFonts.jetBrainsMono(
+// //                               style: AppTheme.mono(
 // //                                 color: AppTheme.cyan,
 // //                                 fontWeight: FontWeight.bold,
 // //                               ),
@@ -12871,7 +13308,7 @@ class _AlertsTab extends StatelessWidget {
 //           children: [
 //             Text(
 //               'Configure Water Tank',
-//               style: GoogleFonts.barlowCondensed(
+//               style: AppTheme.display(
 //                 fontSize: 22,
 //                 fontWeight: FontWeight.w700,
 //                 color: AppTheme.textHi,
@@ -12891,7 +13328,7 @@ class _AlertsTab extends StatelessWidget {
 //               children: [
 //                 TextButton(
 //                   onPressed: () => Navigator.pop(ctx),
-//                   child: Text('CANCEL', style: GoogleFonts.jetBrainsMono(fontSize: 11, color: AppTheme.textMid)),
+//                   child: Text('CANCEL', style: AppTheme.mono(fontSize: 11, color: AppTheme.textMid)),
 //                 ),
 //                 const SizedBox(width: 12),
 //                 ElevatedButton(
@@ -12914,7 +13351,7 @@ class _AlertsTab extends StatelessWidget {
 //                     }
 //                     Navigator.pop(ctx);
 //                   },
-//                   child: Text('SAVE TANK', style: GoogleFonts.jetBrainsMono(fontSize: 11, fontWeight: FontWeight.w700)),
+//                   child: Text('SAVE TANK', style: AppTheme.mono(fontSize: 11, fontWeight: FontWeight.w700)),
 //                 ),
 //               ],
 //             ),
@@ -14005,7 +14442,7 @@ class _AlertsTab extends StatelessWidget {
 //                     const SizedBox(height: 2),
 //                     Text(
 //                       t.label,
-//                       style: GoogleFonts.jetBrainsMono(
+//                       style: AppTheme.mono(
 //                         fontSize: 8,
 //                         fontWeight: active ? FontWeight.w700 : FontWeight.w400,
 //                         color: active ? AppTheme.cyan : AppTheme.textLo,
@@ -14275,7 +14712,7 @@ class _AlertsTab extends StatelessWidget {
 //         children: [
 //           Text(
 //             title,
-//             style: GoogleFonts.jetBrainsMono(
+//             style: AppTheme.mono(
 //               fontSize: 9,
 //               color: AppTheme.textMid,
 //               letterSpacing: 1,
@@ -14298,7 +14735,7 @@ class _AlertsTab extends StatelessWidget {
 //                       reservedSize: 40,
 //                       getTitlesWidget: (val, meta) => Text(
 //                         val.toInt().toString(),
-//                         style: GoogleFonts.jetBrainsMono(
+//                         style: AppTheme.mono(
 //                           fontSize: 8,
 //                           color: AppTheme.textLo,
 //                         ),
@@ -14311,7 +14748,7 @@ class _AlertsTab extends StatelessWidget {
 //                       reservedSize: 22,
 //                       getTitlesWidget: (val, meta) => Text(
 //                         '${val.toInt()}h',
-//                         style: GoogleFonts.jetBrainsMono(
+//                         style: AppTheme.mono(
 //                           fontSize: 8,
 //                           color: AppTheme.textLo,
 //                         ),
@@ -14464,7 +14901,7 @@ class _AlertsTab extends StatelessWidget {
 //                     ),
 //                     child: Text(
 //                       'STRIP ${currentStrip + 1}/$totalStrips',
-//                       style: GoogleFonts.jetBrainsMono(
+//                       style: AppTheme.mono(
 //                         fontSize: 10,
 //                         fontWeight: FontWeight.bold,
 //                         color: AppTheme.amber,
@@ -14476,7 +14913,7 @@ class _AlertsTab extends StatelessWidget {
 
 //                   Text(
 //                     '↑$upCount ↓$downCount',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       color: AppTheme.green,
 //                       fontWeight: FontWeight.bold,
 //                       fontSize: 14,
@@ -14536,7 +14973,7 @@ class _AlertsTab extends StatelessWidget {
 //                           quarterTurns: 3,
 //                           child: Text(
 //                             'height: ${faceHeight.toStringAsFixed(0)}m',
-//                             style: GoogleFonts.jetBrainsMono(
+//                             style: AppTheme.mono(
 //                               fontSize: 11,
 //                               color: AppTheme.cyan,
 //                               letterSpacing: 1.5,
@@ -14643,7 +15080,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   'ALTITUDE',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.textMid,
 //                                                         letterSpacing: 1.2,
@@ -14664,7 +15101,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                         1,
 //                                                       ),
 //                                                       style:
-//                                                           GoogleFonts.jetBrainsMono(
+//                                                           AppTheme.mono(
 //                                                             fontSize: 22,
 //                                                             fontWeight:
 //                                                                 FontWeight.bold,
@@ -14676,7 +15113,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                     Text(
 //                                                       'm',
 //                                                       style:
-//                                                           GoogleFonts.jetBrainsMono(
+//                                                           AppTheme.mono(
 //                                                             fontSize: 11,
 //                                                             color: AppTheme
 //                                                                 .textMid,
@@ -14704,7 +15141,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   'WIDTH',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.textMid,
 //                                                         letterSpacing: 1.2,
@@ -14725,7 +15162,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                         1,
 //                                                       ),
 //                                                       style:
-//                                                           GoogleFonts.jetBrainsMono(
+//                                                           AppTheme.mono(
 //                                                             fontSize: 22,
 //                                                             fontWeight:
 //                                                                 FontWeight.bold,
@@ -14737,7 +15174,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                     Text(
 //                                                       'm',
 //                                                       style:
-//                                                           GoogleFonts.jetBrainsMono(
+//                                                           AppTheme.mono(
 //                                                             fontSize: 11,
 //                                                             color: AppTheme
 //                                                                 .textMid,
@@ -14760,7 +15197,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   '${pct.toStringAsFixed(0)}% from roof',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.cyan,
 //                                                       ),
@@ -14768,7 +15205,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   '↓ ${currentY.toStringAsFixed(1)}m from top',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.textMid,
 //                                                       ),
@@ -14783,7 +15220,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   '${widthCoveredPct.toStringAsFixed(0)}% covered',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.cyan,
 //                                                       ),
@@ -14791,7 +15228,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   '← ${widthRemaining.toStringAsFixed(1)}m left',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.textMid,
 //                                                       ),
@@ -14821,7 +15258,7 @@ class _AlertsTab extends StatelessWidget {
 //                   ),
 //                   child: Text(
 //                     'width: ${faceWidth.toStringAsFixed(1)}m',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       fontSize: 11,
 //                       color: AppTheme.amber,
 //                       letterSpacing: 1.5,
@@ -15093,7 +15530,7 @@ class _AlertsTab extends StatelessWidget {
 //                   children: [
 //                     Text(
 //                       'FACE DIMENSIONS',
-//                       style: GoogleFonts.jetBrainsMono(
+//                       style: AppTheme.mono(
 //                         fontSize: 9,
 //                         color: AppTheme.textMid,
 //                         letterSpacing: 1.2,
@@ -15117,7 +15554,7 @@ class _AlertsTab extends StatelessWidget {
 //                             },
 //                             child: Text(
 //                               'PREV FACE',
-//                               style: GoogleFonts.jetBrainsMono(
+//                               style: AppTheme.mono(
 //                                 fontWeight: FontWeight.bold,
 //                                 fontSize: 11,
 //                               ),
@@ -15140,7 +15577,7 @@ class _AlertsTab extends StatelessWidget {
 //                             },
 //                             child: Text(
 //                               'NEXT FACE',
-//                               style: GoogleFonts.jetBrainsMono(
+//                               style: AppTheme.mono(
 //                                 fontWeight: FontWeight.bold,
 //                                 fontSize: 11,
 //                               ),
@@ -15189,7 +15626,7 @@ class _AlertsTab extends StatelessWidget {
 //                         },
 //                         child: Text(
 //                           'APPLY DIMENSIONS',
-//                           style: GoogleFonts.jetBrainsMono(
+//                           style: AppTheme.mono(
 //                             fontWeight: FontWeight.bold,
 //                             fontSize: 11,
 //                           ),
@@ -15248,7 +15685,7 @@ class _AlertsTab extends StatelessWidget {
 //                 children: [
 //                   Text(
 //                     '${widget.faceName}  (${widget.currentFace}/${widget.totalFaces})',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       fontSize: 11,
 //                       fontWeight: FontWeight.bold,
 //                       color: AppTheme.cyan,
@@ -15257,7 +15694,7 @@ class _AlertsTab extends StatelessWidget {
 //                   const SizedBox(width: 6),
 //                   Text(
 //                     '${pct.toStringAsFixed(0)}%',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       fontSize: 11,
 //                       fontWeight: FontWeight.w700,
 //                       color: AppTheme.cyan.withOpacity(0.8),
@@ -15291,7 +15728,7 @@ class _AlertsTab extends StatelessWidget {
 //       children: [
 //         Text(
 //           label,
-//           style: GoogleFonts.jetBrainsMono(
+//           style: AppTheme.mono(
 //             fontSize: 8,
 //             color: AppTheme.textMid,
 //             letterSpacing: 0.8,
@@ -15301,14 +15738,14 @@ class _AlertsTab extends StatelessWidget {
 //         TextField(
 //           controller: controller,
 //           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-//           style: GoogleFonts.jetBrainsMono(
+//           style: AppTheme.mono(
 //             fontSize: 13,
 //             color: AppTheme.textHi,
 //           ),
 //           decoration: InputDecoration(
 //             isDense: true,
 //             hintText: '0.0',
-//             hintStyle: GoogleFonts.jetBrainsMono(
+//             hintStyle: AppTheme.mono(
 //               fontSize: 13,
 //               color: AppTheme.textLo,
 //             ),
@@ -15352,7 +15789,7 @@ class _AlertsTab extends StatelessWidget {
 // //         backgroundColor: AppTheme.bgPanel,
 // //         title: Text(
 // //           'Edit $cameraName Link',
-// //           style: GoogleFonts.barlowCondensed(
+// //           style: AppTheme.display(
 // //             fontSize: 18,
 // //             fontWeight: FontWeight.w700,
 // //             color: AppTheme.textHi,
@@ -15368,7 +15805,7 @@ class _AlertsTab extends StatelessWidget {
 // //             onPressed: () => Navigator.pop(ctx),
 // //             child: Text(
 // //               'CANCEL',
-// //               style: GoogleFonts.jetBrainsMono(
+// //               style: AppTheme.mono(
 // //                 fontSize: 11,
 // //                 color: AppTheme.textMid,
 // //               ),
@@ -15381,7 +15818,7 @@ class _AlertsTab extends StatelessWidget {
 // //             },
 // //             child: Text(
 // //               'SAVE',
-// //               style: GoogleFonts.jetBrainsMono(
+// //               style: AppTheme.mono(
 // //                 fontSize: 11,
 // //                 fontWeight: FontWeight.w700,
 // //                 color: AppTheme.cyan,
@@ -15499,7 +15936,7 @@ class _AlertsTab extends StatelessWidget {
 //           children: [
 //             Text(
 //               'Edit $cameraName Link',
-//               style: GoogleFonts.barlowCondensed(
+//               style: AppTheme.display(
 //                 fontSize: 18,
 //                 fontWeight: FontWeight.w700,
 //                 color: AppTheme.textHi,
@@ -15519,7 +15956,7 @@ class _AlertsTab extends StatelessWidget {
 //                   onPressed: () => Navigator.pop(ctx),
 //                   child: Text(
 //                     'CANCEL',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       fontSize: 11,
 //                       color: AppTheme.textMid,
 //                     ),
@@ -15533,7 +15970,7 @@ class _AlertsTab extends StatelessWidget {
 //                   },
 //                   child: Text(
 //                     'SAVE',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       fontSize: 11,
 //                       fontWeight: FontWeight.w700,
 //                       color: AppTheme.cyan,
@@ -15668,7 +16105,7 @@ class _AlertsTab extends StatelessWidget {
 //       children: [
 //         Text(
 //           label,
-//           style: GoogleFonts.jetBrainsMono(
+//           style: AppTheme.mono(
 //             fontSize: 11,
 //             color: AppTheme.textMid,
 //           ),
@@ -15685,7 +16122,7 @@ class _AlertsTab extends StatelessWidget {
 //                     value,
 //                     textAlign: TextAlign.right,
 //                     overflow: TextOverflow.ellipsis,
-//                     style: GoogleFonts.barlowCondensed(
+//                     style: AppTheme.display(
 //                       fontSize: 14,
 //                       fontWeight: FontWeight.w600,
 //                       color: isEditable ? AppTheme.cyan : AppTheme.textHi,
@@ -15874,7 +16311,7 @@ class _AlertsTab extends StatelessWidget {
 //                     children: [
 //                       Text(
 //                         'FILE INFO',
-//                         style: GoogleFonts.jetBrainsMono(
+//                         style: AppTheme.mono(
 //                           color: AppTheme.cyan,
 //                           fontWeight: FontWeight.bold,
 //                           fontSize: 12,
@@ -16328,7 +16765,7 @@ class _AlertsTab extends StatelessWidget {
 //                           Expanded(
 //                             child: Text(
 //                               fileName,
-//                               style: GoogleFonts.jetBrainsMono(
+//                               style: AppTheme.mono(
 //                                 color: AppTheme.cyan,
 //                                 fontWeight: FontWeight.bold,
 //                               ),
@@ -17465,7 +17902,7 @@ class _AlertsTab extends StatelessWidget {
 //                     const SizedBox(height: 2),
 //                     Text(
 //                       t.label,
-//                       style: GoogleFonts.jetBrainsMono(
+//                       style: AppTheme.mono(
 //                         fontSize: 8,
 //                         fontWeight: active ? FontWeight.w700 : FontWeight.w400,
 //                         color: active ? AppTheme.cyan : AppTheme.textLo,
@@ -17743,7 +18180,7 @@ class _AlertsTab extends StatelessWidget {
 //         children: [
 //           Text(
 //             title,
-//             style: GoogleFonts.jetBrainsMono(
+//             style: AppTheme.mono(
 //               fontSize: 9,
 //               color: AppTheme.textMid,
 //               letterSpacing: 1,
@@ -17772,7 +18209,7 @@ class _AlertsTab extends StatelessWidget {
 //                             : maxY >= 1
 //                                 ? val.toStringAsFixed(1)
 //                                 : val.toStringAsFixed(2),
-//                         style: GoogleFonts.jetBrainsMono(
+//                         style: AppTheme.mono(
 //                             fontSize: 8, color: AppTheme.textLo),
 //                       ),
 //                     ),
@@ -17788,7 +18225,7 @@ class _AlertsTab extends StatelessWidget {
 //                         final label = isHalf ? '$hourPart.30' : '$hourPart';
 //                         return Text(
 //                           label,
-//                           style: GoogleFonts.jetBrainsMono(
+//                           style: AppTheme.mono(
 //                             fontSize: 8,
 //                             color: AppTheme.textLo,
 //                           ),
@@ -17936,7 +18373,7 @@ class _AlertsTab extends StatelessWidget {
 //                 ),
 //                 child: Text(
 //                   'STRIP ${currentStrip + 1}/$totalStrips',
-//                   style: GoogleFonts.jetBrainsMono(
+//                   style: AppTheme.mono(
 //                     fontSize: 10,
 //                     fontWeight: FontWeight.bold,
 //                     color: AppTheme.amber,
@@ -17948,7 +18385,7 @@ class _AlertsTab extends StatelessWidget {
 
 //               Text(
 //                 '↑$upCount ↓$downCount',
-//                 style: GoogleFonts.jetBrainsMono(
+//                 style: AppTheme.mono(
 //                   color: AppTheme.green,
 //                   fontWeight: FontWeight.bold,
 //                   fontSize: 14,
@@ -18008,7 +18445,7 @@ class _AlertsTab extends StatelessWidget {
 //                           quarterTurns: 3,
 //                           child: Text(
 //                             'height: ${faceHeight.toStringAsFixed(0)}m',
-//                             style: GoogleFonts.jetBrainsMono(
+//                             style: AppTheme.mono(
 //                               fontSize: 11,
 //                               color: AppTheme.cyan,
 //                               letterSpacing: 1.5,
@@ -18114,7 +18551,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                 Text(
 //                                 //                   'ALTITUDE',
 //                                 //                   style:
-//                                 //                       GoogleFonts.jetBrainsMono(
+//                                 //                       AppTheme.mono(
 //                                 //                         fontSize: 9,
 //                                 //                         color: AppTheme.textMid,
 //                                 //                         letterSpacing: 1.2,
@@ -18135,7 +18572,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                         1,
 //                                 //                       ),
 //                                 //                       style:
-//                                 //                           GoogleFonts.jetBrainsMono(
+//                                 //                           AppTheme.mono(
 //                                 //                             fontSize: 22,
 //                                 //                             fontWeight:
 //                                 //                                 FontWeight.bold,
@@ -18147,7 +18584,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                     Text(
 //                                 //                       'm',
 //                                 //                       style:
-//                                 //                           GoogleFonts.jetBrainsMono(
+//                                 //                           AppTheme.mono(
 //                                 //                             fontSize: 11,
 //                                 //                             color: AppTheme
 //                                 //                                 .textMid,
@@ -18175,7 +18612,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                 Text(
 //                                 //                   'WIDTH',
 //                                 //                   style:
-//                                 //                       GoogleFonts.jetBrainsMono(
+//                                 //                       AppTheme.mono(
 //                                 //                         fontSize: 9,
 //                                 //                         color: AppTheme.textMid,
 //                                 //                         letterSpacing: 1.2,
@@ -18194,7 +18631,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                     Text(
 //                                 //                       totalWidthCovered.toStringAsFixed(1),
 //                                 //                       style:
-//                                 //                           GoogleFonts.jetBrainsMono(
+//                                 //                           AppTheme.mono(
 //                                 //                             fontSize: 22,
 //                                 //                             fontWeight: FontWeight.bold,
 //                                 //                             color: AppTheme.cyan,
@@ -18204,7 +18641,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                     Text(
 //                                 //                       'm',
 //                                 //                       style:
-//                                 //                           GoogleFonts.jetBrainsMono(
+//                                 //                           AppTheme.mono(
 //                                 //                             fontSize: 11,
 //                                 //                             color: AppTheme
 //                                 //                                 .textMid,
@@ -18227,7 +18664,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                 Text(
 //                                 //                   '${pct.toStringAsFixed(0)}% from roof',
 //                                 //                   style:
-//                                 //                       GoogleFonts.jetBrainsMono(
+//                                 //                       AppTheme.mono(
 //                                 //                         fontSize: 9,
 //                                 //                         color: AppTheme.cyan,
 //                                 //                       ),
@@ -18235,7 +18672,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                 Text(
 //                                 //                   '↓ ${currentY.toStringAsFixed(1)}m from top',
 //                                 //                   style:
-//                                 //                       GoogleFonts.jetBrainsMono(
+//                                 //                       AppTheme.mono(
 //                                 //                         fontSize: 9,
 //                                 //                         color: AppTheme.textMid,
 //                                 //                       ),
@@ -18250,7 +18687,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                 Text(
 //                                 //                   '${widthCoveredPct.toStringAsFixed(0)}% covered',
 //                                 //                   style:
-//                                 //                       GoogleFonts.jetBrainsMono(
+//                                 //                       AppTheme.mono(
 //                                 //                         fontSize: 9,
 //                                 //                         color: AppTheme.cyan,
 //                                 //                       ),
@@ -18258,7 +18695,7 @@ class _AlertsTab extends StatelessWidget {
 //                                 //                 Text(
 //                                 //                   '← ${widthRemaining.toStringAsFixed(1)}m left',
 //                                 //                   style:
-//                                 //                       GoogleFonts.jetBrainsMono(
+//                                 //                       AppTheme.mono(
 //                                 //                         fontSize: 9,
 //                                 //                         color: AppTheme.textMid,
 //                                 //                       ),
@@ -18304,7 +18741,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   'ALTITUDE',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.textMid,
 //                                                         letterSpacing: 1.2,
@@ -18325,7 +18762,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                         1,
 //                                                       ),
 //                                                       style:
-//                                                           GoogleFonts.jetBrainsMono(
+//                                                           AppTheme.mono(
 //                                                             fontSize: 22,
 //                                                             fontWeight:
 //                                                                 FontWeight.bold,
@@ -18337,7 +18774,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                     Text(
 //                                                       'm',
 //                                                       style:
-//                                                           GoogleFonts.jetBrainsMono(
+//                                                           AppTheme.mono(
 //                                                             fontSize: 11,
 //                                                             color: AppTheme
 //                                                                 .textMid,
@@ -18365,7 +18802,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   'WIDTH',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.textMid,
 //                                                         letterSpacing: 1.2,
@@ -18384,7 +18821,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                     Text(
 //                                                       totalWidthCovered.toStringAsFixed(1),
 //                                                       style:
-//                                                           GoogleFonts.jetBrainsMono(
+//                                                           AppTheme.mono(
 //                                                             fontSize: 22,
 //                                                             fontWeight: FontWeight.bold,
 //                                                             color: AppTheme.cyan,
@@ -18394,7 +18831,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                     Text(
 //                                                       'm',
 //                                                       style:
-//                                                           GoogleFonts.jetBrainsMono(
+//                                                           AppTheme.mono(
 //                                                             fontSize: 11,
 //                                                             color: AppTheme
 //                                                                 .textMid,
@@ -18417,7 +18854,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   '${pct.toStringAsFixed(0)}% from roof',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.cyan,
 //                                                       ),
@@ -18425,7 +18862,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   '↓ ${currentY.toStringAsFixed(1)}m from top',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.textMid,
 //                                                       ),
@@ -18440,7 +18877,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   '${widthCoveredPct.toStringAsFixed(0)}% covered',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.cyan,
 //                                                       ),
@@ -18448,7 +18885,7 @@ class _AlertsTab extends StatelessWidget {
 //                                                 Text(
 //                                                   '← ${widthRemaining.toStringAsFixed(1)}m left',
 //                                                   style:
-//                                                       GoogleFonts.jetBrainsMono(
+//                                                       AppTheme.mono(
 //                                                         fontSize: 9,
 //                                                         color: AppTheme.textMid,
 //                                                       ),
@@ -18478,7 +18915,7 @@ class _AlertsTab extends StatelessWidget {
 //                   ),
 //                   child: Text(
 //                     'width: ${faceWidth.toStringAsFixed(1)}m',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       fontSize: 11,
 //                       color: AppTheme.amber,
 //                       letterSpacing: 1.5,
@@ -18748,7 +19185,7 @@ class _AlertsTab extends StatelessWidget {
 //                   children: [
 //                     Text(
 //                       'FACE DIMENSIONS',
-//                       style: GoogleFonts.jetBrainsMono(
+//                       style: AppTheme.mono(
 //                         fontSize: 9,
 //                         color: AppTheme.textMid,
 //                         letterSpacing: 1.2,
@@ -18772,7 +19209,7 @@ class _AlertsTab extends StatelessWidget {
 //                             },
 //                             child: Text(
 //                               'PREV FACE',
-//                               style: GoogleFonts.jetBrainsMono(
+//                               style: AppTheme.mono(
 //                                 fontWeight: FontWeight.bold,
 //                                 fontSize: 11,
 //                               ),
@@ -18795,7 +19232,7 @@ class _AlertsTab extends StatelessWidget {
 //                             },
 //                             child: Text(
 //                               'NEXT FACE',
-//                               style: GoogleFonts.jetBrainsMono(
+//                               style: AppTheme.mono(
 //                                 fontWeight: FontWeight.bold,
 //                                 fontSize: 11,
 //                               ),
@@ -18844,7 +19281,7 @@ class _AlertsTab extends StatelessWidget {
 //                         },
 //                         child: Text(
 //                           'APPLY DIMENSIONS',
-//                           style: GoogleFonts.jetBrainsMono(
+//                           style: AppTheme.mono(
 //                             fontWeight: FontWeight.bold,
 //                             fontSize: 11,
 //                           ),
@@ -18903,7 +19340,7 @@ class _AlertsTab extends StatelessWidget {
 //                 children: [
 //                   Text(
 //                     '${widget.faceName}  (${widget.currentFace}/${widget.totalFaces})',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       fontSize: 11,
 //                       fontWeight: FontWeight.bold,
 //                       color: AppTheme.cyan,
@@ -18912,7 +19349,7 @@ class _AlertsTab extends StatelessWidget {
 //                   const SizedBox(width: 6),
 //                   Text(
 //                     '${pct.toStringAsFixed(0)}%',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       fontSize: 11,
 //                       fontWeight: FontWeight.w700,
 //                       color: AppTheme.cyan.withOpacity(0.8),
@@ -18946,7 +19383,7 @@ class _AlertsTab extends StatelessWidget {
 //       children: [
 //         Text(
 //           label,
-//           style: GoogleFonts.jetBrainsMono(
+//           style: AppTheme.mono(
 //             fontSize: 8,
 //             color: AppTheme.textMid,
 //             letterSpacing: 0.8,
@@ -18956,14 +19393,14 @@ class _AlertsTab extends StatelessWidget {
 //         TextField(
 //           controller: controller,
 //           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-//           style: GoogleFonts.jetBrainsMono(
+//           style: AppTheme.mono(
 //             fontSize: 13,
 //             color: AppTheme.textHi,
 //           ),
 //           decoration: InputDecoration(
 //             isDense: true,
 //             hintText: '0.0',
-//             hintStyle: GoogleFonts.jetBrainsMono(
+//             hintStyle: AppTheme.mono(
 //               fontSize: 13,
 //               color: AppTheme.textLo,
 //             ),
@@ -19007,7 +19444,7 @@ class _AlertsTab extends StatelessWidget {
 // //         backgroundColor: AppTheme.bgPanel,
 // //         title: Text(
 // //           'Edit $cameraName Link',
-// //           style: GoogleFonts.barlowCondensed(
+// //           style: AppTheme.display(
 // //             fontSize: 18,
 // //             fontWeight: FontWeight.w700,
 // //             color: AppTheme.textHi,
@@ -19023,7 +19460,7 @@ class _AlertsTab extends StatelessWidget {
 // //             onPressed: () => Navigator.pop(ctx),
 // //             child: Text(
 // //               'CANCEL',
-// //               style: GoogleFonts.jetBrainsMono(
+// //               style: AppTheme.mono(
 // //                 fontSize: 11,
 // //                 color: AppTheme.textMid,
 // //               ),
@@ -19036,7 +19473,7 @@ class _AlertsTab extends StatelessWidget {
 // //             },
 // //             child: Text(
 // //               'SAVE',
-// //               style: GoogleFonts.jetBrainsMono(
+// //               style: AppTheme.mono(
 // //                 fontSize: 11,
 // //                 fontWeight: FontWeight.w700,
 // //                 color: AppTheme.cyan,
@@ -19155,7 +19592,7 @@ class _AlertsTab extends StatelessWidget {
 //           children: [
 //             Text(
 //               'Edit $cameraName Link',
-//               style: GoogleFonts.barlowCondensed(
+//               style: AppTheme.display(
 //                 fontSize: 18,
 //                 fontWeight: FontWeight.w700,
 //                 color: AppTheme.textHi,
@@ -19175,7 +19612,7 @@ class _AlertsTab extends StatelessWidget {
 //                   onPressed: () => Navigator.pop(ctx),
 //                   child: Text(
 //                     'CANCEL',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       fontSize: 11,
 //                       color: AppTheme.textMid,
 //                     ),
@@ -19189,7 +19626,7 @@ class _AlertsTab extends StatelessWidget {
 //                   },
 //                   child: Text(
 //                     'SAVE',
-//                     style: GoogleFonts.jetBrainsMono(
+//                     style: AppTheme.mono(
 //                       fontSize: 11,
 //                       fontWeight: FontWeight.w700,
 //                       color: AppTheme.cyan,
@@ -19323,7 +19760,7 @@ class _AlertsTab extends StatelessWidget {
 //       children: [
 //         Text(
 //           label,
-//           style: GoogleFonts.jetBrainsMono(
+//           style: AppTheme.mono(
 //             fontSize: 11,
 //             color: AppTheme.textMid,
 //           ),
@@ -19340,7 +19777,7 @@ class _AlertsTab extends StatelessWidget {
 //                     value,
 //                     textAlign: TextAlign.right,
 //                     overflow: TextOverflow.ellipsis,
-//                     style: GoogleFonts.barlowCondensed(
+//                     style: AppTheme.display(
 //                       fontSize: 14,
 //                       fontWeight: FontWeight.w600,
 //                       color: isEditable ? AppTheme.cyan : AppTheme.textHi,
@@ -19588,7 +20025,7 @@ class _AlertsTab extends StatelessWidget {
 //                     children: [
 //                       Text(
 //                         'FILE INFO',
-//                         style: GoogleFonts.jetBrainsMono(
+//                         style: AppTheme.mono(
 //                           color: AppTheme.cyan,
 //                           fontWeight: FontWeight.bold,
 //                           fontSize: 12,
@@ -20146,7 +20583,7 @@ class _AlertsTab extends StatelessWidget {
 //                           Expanded(
 //                             child: Text(
 //                               fileName,
-//                               style: GoogleFonts.jetBrainsMono(
+//                               style: AppTheme.mono(
 //                                 color: AppTheme.cyan,
 //                                 fontWeight: FontWeight.bold,
 //                               ),

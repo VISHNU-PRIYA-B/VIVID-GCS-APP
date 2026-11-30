@@ -230,8 +230,8 @@ class _LoginScreenState extends State<LoginScreen>
               children: [
                 Text(
                   'No account?  ',
-                  style: GoogleFonts.jetBrainsMono(
-                    fontSize: 11,
+                  style: AppTheme.body(
+                    fontSize: 13,
                     color: AppTheme.textMid,
                   ),
                 ),
@@ -241,12 +241,11 @@ class _LoginScreenState extends State<LoginScreen>
                     MaterialPageRoute(builder: (_) => const SignupScreen()),
                   ),
                   child: Text(
-                    'REGISTER',
-                    style: GoogleFonts.jetBrainsMono(
-                      fontSize: 11,
+                    'Register',
+                    style: AppTheme.body(
+                      fontSize: 13,
                       color: AppTheme.cyan,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -267,18 +266,22 @@ class _LoginScreenState extends State<LoginScreen>
           child: Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
-                  color: AppTheme.cyanFaint,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.cyan, width: 1),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [AppTheme.cyan, AppTheme.cyan.withOpacity(0.6)],
+                  ),
+                  borderRadius: BorderRadius.circular(AppTheme.rMd),
+                  boxShadow: AppTheme.glow(AppTheme.cyan, strength: 0.35),
                 ),
                 child: Icon(
                   Icons.precision_manufacturing_rounded,
-                  color: AppTheme.cyan,
-                  size: 22,
-                ), // Removed const
+                  color: AppTheme.onPrimary,
+                  size: 24,
+                ),
               ),
               const SizedBox(width: 14),
               Column(
@@ -286,7 +289,7 @@ class _LoginScreenState extends State<LoginScreen>
                 children: [
                   Text(
                     'VIVID GCS',
-                    style: GoogleFonts.barlowCondensed(
+                    style: AppTheme.display(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
                       color: AppTheme.textHi,
@@ -294,11 +297,11 @@ class _LoginScreenState extends State<LoginScreen>
                     ),
                   ),
                   Text(
-                    'GROUND CONTROL SYSTEM  v2.0',
-                    style: GoogleFonts.jetBrainsMono(
-                      fontSize: 8,
-                      color: AppTheme.cyan,
-                      letterSpacing: 1.5,
+                    'Ground Control System  ·  v2.0',
+                    style: AppTheme.body(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textMid,
                     ),
                   ),
                 ],
@@ -313,26 +316,33 @@ class _LoginScreenState extends State<LoginScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'OPERATOR\nAUTHENTICATION',
-                style: GoogleFonts.barlowCondensed(
+                'Operator\nAuthentication',
+                style: AppTheme.display(
                   fontSize: 36,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppTheme.textHi,
-                  letterSpacing: 1,
-                  height: 1.0,
+                  letterSpacing: -0.3,
+                  height: 1.1,
                 ),
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Container(width: 28, height: 1.5, color: AppTheme.cyan),
+                  Container(
+                    width: 34,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppTheme.amber,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   Text(
-                    'SECURE ACCESS PORTAL',
-                    style: GoogleFonts.jetBrainsMono(
-                      fontSize: 9,
+                    'Secure access portal',
+                    style: AppTheme.body(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.textMid,
-                      letterSpacing: 2,
                     ),
                   ),
                 ],
@@ -355,12 +365,8 @@ class _LoginScreenState extends State<LoginScreen>
         _FadeSlide(
           anim: _anims[2],
           child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppTheme.bgCard,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.borderMid),
-            ),
+            padding: const EdgeInsets.all(22),
+            decoration: AppTheme.card(radius: AppTheme.rXl),
             child: _formContent(),
           ),
         ),
@@ -387,12 +393,8 @@ class _LoginScreenState extends State<LoginScreen>
           child: Padding(
             padding: const EdgeInsets.only(top: 40),
             child: Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppTheme.bgCard,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.borderMid),
-              ),
+              padding: const EdgeInsets.all(26),
+              decoration: AppTheme.card(radius: AppTheme.rXl),
               child: _formContent(),
             ),
           ),
@@ -407,11 +409,11 @@ class _LoginScreenState extends State<LoginScreen>
         PulseDot(color: AppTheme.green, size: 6),
         const SizedBox(width: 8),
         Text(
-          'SYSTEM ONLINE  ·  ALL MODULES READY',
-          style: GoogleFonts.jetBrainsMono(
-            fontSize: 9,
+          'System online  ·  All modules ready',
+          style: AppTheme.body(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
             color: AppTheme.textMid,
-            letterSpacing: 1.2,
           ),
         ),
       ],
@@ -439,4 +441,4 @@ class _FadeSlide extends StatelessWidget {
       child: child,
     );
   }
-}
+}

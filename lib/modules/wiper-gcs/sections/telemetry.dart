@@ -5,7 +5,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_libserialport/flutter_libserialport.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:usb_serial/usb_serial.dart';
@@ -15,6 +17,7 @@ import '../../../core/services/link_manager.dart';
 import '../../../ui/app_theme.dart';
 import '../../../ui/gcs_widgets.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 
 // for csv file
 import 'package:path_provider/path_provider.dart';
@@ -90,6 +93,328 @@ class TelemetrySample {
       ].join(',');
 }
 
+// voice
+enum VoiceType { alert, notification }
+
+
+class ActiveUiAlert {
+  final String id;
+  final String title;
+  final String message;
+  final Color color;
+  final IconData icon;
+  final bool isCritical;
+
+
+  const ActiveUiAlert({
+    required this.id,
+    required this.title,
+    required this.message,
+    required this.color,
+    required this.icon,
+    this.isCritical = true,
+  });
+}
+
+
+class WiperAlertEvaluator {
+  final FlutterTts _tts = FlutterTts();
+  bool _isSpeakingCritical = false;
+
+
+  final Map<String, DateTime> _lastAlertSpoken = {};
+  final Set<String> _latchedDbAlerts = {};
+
+
+  int _lastImpellerMilestone = 0;
+  bool _powerSystemOnlineAnnounced = false;
+  bool usePowerSystemInsteadOfBattery = true;
+
+
+  final ValueNotifier<List<ActiveUiAlert>> activeAlerts = ValueNotifier([]);
+
+
+  WiperAlertEvaluator() {
+    _initTts();
+  }
+
+
+  Future<void> _initTts() async {
+    await _tts.setLanguage("en-US");
+    await _tts.awaitSpeakCompletion(true);
+
+
+    _tts.setCompletionHandler(() => _isSpeakingCritical = false);
+    _tts.setCancelHandler(() => _isSpeakingCritical = false);
+    _tts.setErrorHandler((_) => _isSpeakingCritical = false);
+  }
+
+
+  Future<void> speak(
+    String key,
+    String text, {
+    required VoiceType type,
+    Duration cooldown = const Duration(seconds: 18),
+  }) async {
+    final now = DateTime.now();
+    if (_lastAlertSpoken.containsKey(key)) {
+      if (now.difference(_lastAlertSpoken[key]!) < cooldown) return;
+    }
+
+
+    if (type == VoiceType.alert) {
+      _lastAlertSpoken[key] = now;
+      _isSpeakingCritical = true;
+      HapticFeedback.heavyImpact();
+      await _tts.stop();
+      await _tts.setVolume(1.0);
+      await _tts.setPitch(1.15);
+      await _tts.setSpeechRate(0.52);
+      await _tts.speak("Alert! $text");
+    } else {
+      if (_isSpeakingCritical) return;
+      _lastAlertSpoken[key] = now;
+      HapticFeedback.selectionClick();
+      await _tts.setVolume(0.9);
+      await _tts.setPitch(0.95);
+      await _tts.setSpeechRate(0.47);
+      await _tts.speak("Notification. $text");
+    }
+  }
+
+
+  void _recordDbAlertOnce(
+    String key,
+    String message,
+    String type,
+    void Function(String message, String type)? onLogAlert,
+  ) {
+    if (_latchedDbAlerts.add(key)) {
+      onLogAlert?.call(message, type);
+    }
+  }
+
+
+  void resetWaterWarning() {
+    _lastAlertSpoken.remove('water_low_05l');
+    _latchedDbAlerts.remove('water_low_05l');
+  }
+
+
+  void evaluate({
+    required bool isConnected,
+    required int chamberA,
+    required int chamberB,
+    required bool stabFault,
+    required bool isDetached,
+    required int impellerDc1,
+    required int impellerDc2,
+    required bool acSupply,
+    required bool powerFault,
+    required bool bus48vFault,
+    required bool bus24vFault,
+    required bool bus12vFault,
+    required bool bus8vFault,
+    required int batteryPct,
+    required double waterLitersRemaining,
+    void Function(String message, String type)? onLogAlert,
+  }) {
+    if (!isConnected) {
+      if (activeAlerts.value.isNotEmpty) activeAlerts.value = [];
+      _powerSystemOnlineAnnounced = false;
+      _lastImpellerMilestone = 0;
+      return;
+    }
+
+
+    final List<ActiveUiAlert> currentUiAlerts = [];
+
+
+    final bool chamberAFailed = chamberA > 1000;
+    final bool chamberBFailed = chamberB > 1000;
+
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 1. STABILIZATION SYSTEM: DETACHMENT ALERT
+    // ─────────────────────────────────────────────────────────────────────────
+    if (isDetached) {
+      currentUiAlerts.add(
+        ActiveUiAlert(
+          id: 'wall_detached',
+          title: 'WALL ATTACHMENT FAILED',
+          message: 'The robot has detached from the facade.',
+          color: AppTheme.red,
+          icon: Icons.warning_amber_rounded,
+        ),
+      );
+      speak(
+        'wall_detached',
+        'Stabilization failure! The robot has detached from the wall.',
+        type: VoiceType.alert,
+        cooldown: const Duration(seconds: 14),
+      );
+      _recordDbAlertOnce(
+        'wall_detached',
+        'Wall Attachment Failed',
+        'CRITICAL',
+        onLogAlert,
+      );
+    } else {
+      _latchedDbAlerts.remove('wall_detached');
+    }
+
+
+    final List<String> faultedBuses = [
+      if (bus48vFault) '48V',
+      if (bus24vFault) '24V',
+      if (bus12vFault) '12V',
+      if (bus8vFault) '8V',
+    ];
+    final bool anyBusFault = faultedBuses.isNotEmpty;
+    final bool isPowerSystemFault = powerFault || !acSupply || anyBusFault;
+
+
+    if (usePowerSystemInsteadOfBattery) {
+      if (!isPowerSystemFault) {
+        _latchedDbAlerts.remove('power_sys_fail');
+        if (!_powerSystemOnlineAnnounced) {
+          _powerSystemOnlineAnnounced = true;
+          speak(
+            'power_sys_online',
+            'Power system available and active. Battery bypassed.',
+            type: VoiceType.notification,
+            cooldown: const Duration(seconds: 60),
+          );
+        }
+      } else {
+        _powerSystemOnlineAnnounced = false;
+        final String faultReason = !acSupply
+            ? 'AC Supply Disconnected'
+            : anyBusFault
+                ? '${faultedBuses.join(", ")} Bus Fault'
+                : 'Main Power System Fault';
+
+
+        currentUiAlerts.add(
+          ActiveUiAlert(
+            id: 'power_sys_fail',
+            title: 'POWER SYSTEM FAILURE ($faultReason)',
+            message: 'Primary power system failed while operating without battery.',
+            color: AppTheme.red,
+            icon: Icons.electrical_services_rounded,
+          ),
+        );
+        speak(
+          'power_sys_fail',
+          'Power system failure! $faultReason.',
+          type: VoiceType.alert,
+          cooldown: const Duration(seconds: 15),
+        );
+        _recordDbAlertOnce(
+          'power_sys_fail',
+          'Power System Failure: $faultReason',
+          'CRITICAL',
+          onLogAlert,
+        );
+      }
+    }
+
+
+    if ((!usePowerSystemInsteadOfBattery || !acSupply) &&
+        batteryPct > 0 &&
+        batteryPct <= 15) {
+      currentUiAlerts.add(
+        ActiveUiAlert(
+          id: 'battery_low',
+          title: 'BATTERY LOW ($batteryPct%)',
+          message: 'Battery level critically low. Return to base.',
+          color: AppTheme.red,
+          icon: Icons.battery_alert_rounded,
+        ),
+      );
+      speak(
+        'battery_low',
+        'Battery low at $batteryPct percent. Return to base.',
+        type: VoiceType.alert,
+        cooldown: const Duration(seconds: 20),
+      );
+      _recordDbAlertOnce(
+        'battery_low',
+        'Battery Critically Low ($batteryPct%) - Return to Base',
+        'CRITICAL',
+        onLogAlert,
+      );
+    } else if (batteryPct > 15) {
+      _latchedDbAlerts.remove('battery_low');
+    }
+
+
+    if (waterLitersRemaining < 0.5) {
+      currentUiAlerts.add(
+        ActiveUiAlert(
+          id: 'water_low_05l',
+          title: 'LOW WATER LEVEL (${waterLitersRemaining.toStringAsFixed(2)} L)',
+          message: 'Water level in tank is below 0.5 Liters.',
+          color: AppTheme.amber,
+          icon: Icons.water_drop_outlined,
+          isCritical: false,
+        ),
+      );
+      speak(
+        'water_low_05l',
+        'Low water level. Tank volume is below 0.5 liters.',
+        type: VoiceType.alert,
+        cooldown: const Duration(seconds: 25),
+      );
+      _recordDbAlertOnce(
+        'water_low_05l',
+        'Low Water Tank (< 0.5L: ${waterLitersRemaining.toStringAsFixed(2)}L remaining)',
+        'WARNING',
+        onLogAlert,
+      );
+    } else {
+      _latchedDbAlerts.remove('water_low_05l');
+    }
+
+
+    final int maxImpeller = impellerDc1 >= impellerDc2 ? impellerDc1 : impellerDc2;
+    final int currentMilestone = getImpellerMilestone(maxImpeller);
+
+
+    if (currentMilestone != _lastImpellerMilestone) {
+      _lastImpellerMilestone = currentMilestone;
+      if (currentMilestone >= 20) {
+        speak(
+          'impeller_$currentMilestone',
+          'Impeller at $currentMilestone percent.',
+          type: VoiceType.notification,
+          cooldown: const Duration(seconds: 2),
+        );
+      }
+    }
+
+
+    activeAlerts.value = currentUiAlerts;
+  }
+
+
+  static int getImpellerMilestone(int pct) {
+    if (pct >= 99) return 100;
+    if (pct >= 79) return 80;
+    if (pct >= 59) return 60;
+    if (pct >= 39) return 40;
+    if (pct >= 19) return 20;
+    return 0;
+  }
+
+
+  void dispose() {
+    _tts.stop();
+    activeAlerts.dispose();
+  }
+}
+
+
 
 class WiperTelemetry extends ChangeNotifier {
   UsbPort? _usbPort;
@@ -107,6 +432,7 @@ class WiperTelemetry extends ChangeNotifier {
   // ── SYSTEM 1: STABILIZATION ──
   bool stabFault = false;
   bool stabLatched = false;
+  bool isDetached = false;
   int chamberA = 0;
   int chamberB = 0;
   int thrusterDc1 = 0;
@@ -141,6 +467,11 @@ class WiperTelemetry extends ChangeNotifier {
   bool wiper2 = false;
   bool pump = false;
   double waterLvl = 0.0;
+  double pumpLpm = 0.0;
+  int pumpDuty = 0;
+  // double pumpDuty = 0;
+  double tankVol = 0.0;
+
 
   // ── STATISTICS DATA ──
   double waterUsed = 0.0;
@@ -455,7 +786,7 @@ class WiperTelemetry extends ChangeNotifier {
           if (dg != null) {
             if (!connectionStatus.contains(' DATA LINKED')) {
               connectionStatus = 'DATA LINKED';
-              statusColor = AppTheme.cyan;
+              statusColor = AppTheme.tele;
               _safeNotify();
             }
             
@@ -645,8 +976,20 @@ class WiperTelemetry extends ChangeNotifier {
       case 'PUMP':
         pump = value > 0.5;
         break;
+      case 'PUMP_LPM':
+        pumpLpm = value;
+        break;
+      case 'PUMP_DUTY':
+        pumpDuty = value.toInt();
+        break;
       case 'WATER_LVL':
         waterLvl = value;
+        break;
+      case 'TANK_VOL':
+      case 'TANK_VOLUME':
+      case 'WATER_VOL':
+      case 'WATER_VOLUME':
+        tankVol = value;
         break;
       case 'WATER_USD':
         waterUsed = value;
@@ -692,12 +1035,21 @@ class TelemetrySection extends StatelessWidget {
   final Task task;
   final bool isWide;
   final WiperTelemetry telemetry;
+  final WiperAlertEvaluator? alertEvaluator;
+  final double currentTankVolume;
+  final double maxTankVolume;
+  final VoidCallback onRefillTap;
 
   const TelemetrySection({
     super.key,
     required this.task,
     required this.isWide,
     required this.telemetry,
+    this.alertEvaluator,
+    required this.currentTankVolume,
+    required this.maxTankVolume,
+    required this.onRefillTap,
+
   });
 
   String _formatCompact(int val) {
@@ -709,18 +1061,78 @@ class TelemetrySection extends StatelessWidget {
     return s;
   }
 
-  Widget _buildGroupBox(Widget child) {
+    Widget _buildActiveAlertsBanner() {
+    if (alertEvaluator == null) return const SizedBox.shrink();
+
+    return ValueListenableBuilder<List<ActiveUiAlert>>(
+      valueListenable: alertEvaluator!.activeAlerts,
+      builder: (context, alerts, _) {
+        if (alerts.isEmpty) return const SizedBox.shrink();
+
+        return Column(
+          children: alerts.map((alert) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: alert.color.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(AppTheme.rMd),
+                border: Border.all(color: alert.color, width: 1.4),
+              ),
+              child: Row(
+                children: [
+                  PulseDot(color: alert.color, size: 8),
+                  const SizedBox(width: 10),
+                  Icon(alert.icon, color: alert.color, size: 18),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          alert.title,
+                          style: AppTheme.display(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: alert.color,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                        Text(
+                          alert.message,
+                          style: AppTheme.body(
+                            fontSize: 10,
+                            color: AppTheme.textHi,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+        );
+      },
+    );
+  }
+
+  Widget _buildGroupBox(Widget child,{Color? borderColor}) {
     return Container(
       width: double.infinity,
+
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.borderDim),
+        border: Border.all(color: borderColor ?? AppTheme.borderDim),
       ),
+
       child: child,
     );
   }
+
+
 
   Widget _buildGroupHeader(
     String title,
@@ -732,24 +1144,33 @@ class TelemetrySection extends StatelessWidget {
     Color headerColor = AppTheme.textMid;
     if (isConnected) {
       if (isFault == null) {
-        headerColor = AppTheme.cyan;
+        headerColor = AppTheme.tele;
       } else {
         headerColor = isFault ? AppTheme.red : AppTheme.green;
       }
     }
 
     return Padding(
-      padding: const EdgeInsets.only(top: 2, bottom: 3),
+      padding: const EdgeInsets.only(left: 4, top: 4, bottom: 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            title.toUpperCase(),
-            style: GoogleFonts.jetBrainsMono(
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
+          Container(
+            width: 4,
+            height: 14,
+            decoration: BoxDecoration(
               color: headerColor,
-              letterSpacing: 0.5,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            title,
+            style: AppTheme.display(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.textHi,
+              letterSpacing: 0.2,
             ),
           ),
           if (badgeLabel != null && badgeColor != null) ...[
@@ -770,7 +1191,7 @@ class TelemetrySection extends StatelessWidget {
           t.isConnected,
           t.powerFault,
           t.acSupply ? 'AC SUPPLY' : 'BATTERY',
-          t.acSupply ? AppTheme.cyan : AppTheme.amber,
+          t.acSupply ? AppTheme.tele : AppTheme.amber,
         ),
         _buildGroupBox(
           Wrap(
@@ -855,7 +1276,7 @@ class TelemetrySection extends StatelessWidget {
                           Expanded(
                             child: Text(
                               latestAlert!.message ?? 'Unknown Alert',
-                              style: GoogleFonts.jetBrainsMono(
+                              style: AppTheme.body(
                                 color: AppTheme.textHi,
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
@@ -869,7 +1290,7 @@ class TelemetrySection extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text(
                         'TIME: ${latestAlert.timestamp.toString().split('.')[0]}',
-                        style: GoogleFonts.jetBrainsMono(
+                        style: AppTheme.body(
                           color: AppTheme.textLo,
                           fontSize: 9,
                         ),
@@ -879,7 +1300,7 @@ class TelemetrySection extends StatelessWidget {
                 : Center(
                     child: Text(
                       'NO ACTIVE ALERTS',
-                      style: GoogleFonts.jetBrainsMono(
+                      style: AppTheme.body(
                         color: AppTheme.textLo,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -914,14 +1335,14 @@ class TelemetrySection extends StatelessWidget {
                 value: _formatCompact(t.chamberA),
                 unit: 'HPa',
                 icon: Icons.compress_rounded,
-                color: AppTheme.cyan,
+                color: AppTheme.tele,
               ),
               InnerTeleTile(
                 label: 'CHAMBER B',
                 value: _formatCompact(t.chamberB),
                 unit: 'HPa',
                 icon: Icons.compress_rounded,
-                color: AppTheme.cyan,
+                color: AppTheme.tele,
               ),
               InnerTeleTile(
                 label: 'THRUST 1',
@@ -967,7 +1388,7 @@ class TelemetrySection extends StatelessWidget {
           t.isConnected,
           t.motionFault,
           t.inMotion ? 'IN MOTION' : 'IDLE',
-          t.inMotion ? AppTheme.cyan : AppTheme.textHi,
+          t.inMotion ? AppTheme.tele : AppTheme.textHi,
         ),
         _buildGroupBox(
           Row(
@@ -977,7 +1398,7 @@ class TelemetrySection extends StatelessWidget {
                 value: '${t.climbSpeed}',
                 unit: 'm/m',
                 icon: Icons.speed_rounded,
-                color: AppTheme.cyan,
+                color: AppTheme.tele,
               ),
               const SizedBox(width: 12),
               InnerTeleTile(
@@ -985,7 +1406,7 @@ class TelemetrySection extends StatelessWidget {
                 value: '${t.altitude}',
                 unit: 'meters',
                 icon: Icons.speed_rounded,
-                color: AppTheme.cyan,
+                color: AppTheme.tele,
               ),
               const Spacer(),
               InnerStatusTile(
@@ -1031,11 +1452,15 @@ class TelemetrySection extends StatelessWidget {
   }
 
   Widget _buildCleaningGroup(WiperTelemetry t) {
+    final bool isLowTank = currentTankVolume < 0.5;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildGroupHeader('Cleaning Subs', t.isConnected, null, null, null),
+
+        _buildGroupHeader('Cleaning Subs', t.isConnected, isLowTank, isLowTank ? 'LOW WATER (<0.5L)' : null, isLowTank ? AppTheme.amber : null,),
         _buildGroupBox(
+          borderColor: isLowTank ? AppTheme.amber : null,
           Wrap(
             spacing: 12,
             runSpacing: 10,
@@ -1044,38 +1469,55 @@ class TelemetrySection extends StatelessWidget {
                 label: 'BRUSH 1',
                 status: t.brush1 ? 'RUN' : 'OFF',
                 icon: Icons.change_circle_outlined,
-                color: t.brush1 ? AppTheme.cyan : AppTheme.textHi,
+                color: t.brush1 ? AppTheme.tele : AppTheme.textHi,
               ),
               InnerStatusTile(
                 label: 'BRUSH 2',
                 status: t.brush2 ? 'RUN' : 'OFF',
                 icon: Icons.change_circle_outlined,
-                color: t.brush2 ? AppTheme.cyan : AppTheme.textHi,
+                color: t.brush2 ? AppTheme.tele : AppTheme.textHi,
               ),
               InnerStatusTile(
                 label: 'WIPER 1',
                 status: t.wiper1 ? 'RUN' : 'OFF',
                 icon: Icons.change_circle_outlined,
-                color: t.wiper1 ? AppTheme.cyan : AppTheme.textHi,
+                color: t.wiper1 ? AppTheme.tele : AppTheme.textHi,
               ),
               InnerStatusTile(
                 label: 'WIPER 2',
                 status: t.wiper2 ? 'RUN' : 'OFF',
                 icon: Icons.change_circle_outlined,
-                color: t.wiper2 ? AppTheme.cyan : AppTheme.textHi,
+                color: t.wiper2 ? AppTheme.tele : AppTheme.textHi,
               ),
               InnerStatusTile(
                 label: 'PUMP',
                 status: t.pump ? 'ON' : 'OFF',
                 icon: Icons.water_rounded,
-                color: t.pump ? AppTheme.cyan : AppTheme.textHi,
+                color: t.pump ? AppTheme.tele : AppTheme.textHi,
               ),
-              
+              InnerTeleTile(
+                label: 'PUMP DUTY',
+                value: !t.isConnected ? '--' : '${t.pumpDuty}',
+                unit: '%',
+                icon: Icons.speed_rounded,
+                color: !t.isConnected ? AppTheme.textLo : AppTheme.cyan,
+              ),
+              GestureDetector(
+                onTap: onRefillTap,
+                behavior: HitTestBehavior.opaque,
+                child: InnerTeleTile(
+                  label: isLowTank ? 'TANK (<0.5L!)' : 'TANK (EDIT)',
+                  value: currentTankVolume.toStringAsFixed(2),
+                  unit: 'L',
+                  icon: isLowTank ? Icons.warning_amber_rounded : Icons.edit_rounded,
+                  color: isLowTank ? AppTheme.red : AppTheme.cyan,
+                ),
+              ),    
               InnerStatusTile(
                 label: 'WATER LVL',
                 status: '${t.waterLvl.toStringAsFixed(1)} L',
                 icon: Icons.water_drop_rounded,
-                color: t.waterLvl < 5.0 ? AppTheme.red : AppTheme.cyan,
+                color: t.waterLvl < 5.0 ? AppTheme.red : AppTheme.tele,
               ),
             ],
           ),
@@ -1105,7 +1547,7 @@ class TelemetrySection extends StatelessWidget {
                 value: t.waterUsed.toStringAsFixed(1),
                 unit: 'L',
                 icon: Icons.water_drop_rounded,
-                color: AppTheme.cyan,
+                color: AppTheme.tele,
               ),
               InnerTeleTile(
                 label: 'AREA CLEANED',
@@ -1152,6 +1594,8 @@ class TelemetrySection extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 4),
+
+              _buildActiveAlertsBanner(),
 
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1217,29 +1661,38 @@ class InnerTeleTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 7, 12, 7),
+      decoration: BoxDecoration(
+        color: AppTheme.bgRaised.withOpacity(
+          AppTheme.isLightMode.value ? 0.6 : 0.45,
+        ),
+        borderRadius: BorderRadius.circular(AppTheme.rSm),
+      ),
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 9, color: color),
-            const SizedBox(width: 4),
+            Icon(icon, size: 11, color: color),
+            const SizedBox(width: 5),
             Text(
               label,
-              style: GoogleFonts.jetBrainsMono(
-                fontSize: 8,
-                color: AppTheme.textHi,
-                letterSpacing: 0.5,
+              style: AppTheme.body(
+                fontSize: 9,
+                color: AppTheme.textMid,
+                letterSpacing: 0.4,
                 fontWeight: FontWeight.w700,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 2),
-        GcsMonoValue(value: value, unit: unit, color: color, fontSize: 16),
+        const SizedBox(height: 3),
+        GcsMonoValue(value: value, unit: unit, color: color, fontSize: 17),
       ],
+      ),
     );
   }
 }
@@ -1261,11 +1714,10 @@ class MicroTeleTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: AppTheme.borderDim),
+        color: AppTheme.bgRaised.withOpacity(0.45),
+        borderRadius: BorderRadius.circular(AppTheme.rSm),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1278,7 +1730,7 @@ class MicroTeleTile extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 label,
-                style: GoogleFonts.jetBrainsMono(
+                style: AppTheme.body(
                   fontSize: 8,
                   color: AppTheme.textHi,
                   letterSpacing: 0.5,
@@ -1309,36 +1761,46 @@ class InnerStatusTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 7, 12, 7),
+      decoration: BoxDecoration(
+        color: AppTheme.bgRaised.withOpacity(
+          AppTheme.isLightMode.value ? 0.6 : 0.45,
+        ),
+        borderRadius: BorderRadius.circular(AppTheme.rSm),
+      ),
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 9, color: color),
-            const SizedBox(width: 4),
+            Icon(icon, size: 11, color: color),
+            const SizedBox(width: 5),
             Text(
               label,
-              style: GoogleFonts.jetBrainsMono(
-                fontSize: 8,
-                color: AppTheme.textHi,
-                letterSpacing: 0.5,
+              style: AppTheme.body(
+                fontSize: 9,
+                color: AppTheme.textMid,
+                letterSpacing: 0.4,
                 fontWeight: FontWeight.w700,
               ),
             ),
           ],
         ),
         const SizedBox(height: 2),
+        const SizedBox(height: 3),
         Text(
           status,
-          style: GoogleFonts.barlowCondensed(
-            fontSize: 16,
+          style: AppTheme.display(
+            fontSize: 17,
             fontWeight: FontWeight.w700,
             color: color,
           ),
         ),
       ],
+      ),
     );
   }
 }
@@ -2055,7 +2517,7 @@ class InnerStatusTile extends StatelessWidget {
 //         children: [
 //           Text(
 //             title.toUpperCase(),
-//             style: GoogleFonts.jetBrainsMono(
+//             style: AppTheme.mono(
 //               fontSize: 10,
 //               fontWeight: FontWeight.w800,
 //               color: headerColor,
@@ -2165,7 +2627,7 @@ class InnerStatusTile extends StatelessWidget {
 //                           Expanded(
 //                             child: Text(
 //                               latestAlert!.message ?? 'Unknown Alert',
-//                               style: GoogleFonts.jetBrainsMono(
+//                               style: AppTheme.mono(
 //                                 color: AppTheme.textHi,
 //                                 fontSize: 11,
 //                                 fontWeight: FontWeight.bold,
@@ -2179,7 +2641,7 @@ class InnerStatusTile extends StatelessWidget {
 //                       const SizedBox(height: 8),
 //                       Text(
 //                         'TIME: ${latestAlert.timestamp.toString().split('.')[0]}',
-//                         style: GoogleFonts.jetBrainsMono(
+//                         style: AppTheme.mono(
 //                           color: AppTheme.textLo,
 //                           fontSize: 9,
 //                         ),
@@ -2189,7 +2651,7 @@ class InnerStatusTile extends StatelessWidget {
 //                 : Center(
 //                     child: Text(
 //                       'NO ACTIVE ALERTS',
-//                       style: GoogleFonts.jetBrainsMono(
+//                       style: AppTheme.mono(
 //                         color: AppTheme.textLo,
 //                         fontSize: 11,
 //                         fontWeight: FontWeight.w600,
@@ -2531,7 +2993,7 @@ class InnerStatusTile extends StatelessWidget {
 //             const SizedBox(width: 4),
 //             Text(
 //               label,
-//               style: GoogleFonts.jetBrainsMono(
+//               style: AppTheme.mono(
 //                 fontSize: 8,
 //                 color: AppTheme.textHi,
 //                 letterSpacing: 0.5,
@@ -2581,7 +3043,7 @@ class InnerStatusTile extends StatelessWidget {
 //               const SizedBox(width: 4),
 //               Text(
 //                 label,
-//                 style: GoogleFonts.jetBrainsMono(
+//                 style: AppTheme.mono(
 //                   fontSize: 8,
 //                   color: AppTheme.textHi,
 //                   letterSpacing: 0.5,
@@ -2623,7 +3085,7 @@ class InnerStatusTile extends StatelessWidget {
 //             const SizedBox(width: 4),
 //             Text(
 //               label,
-//               style: GoogleFonts.jetBrainsMono(
+//               style: AppTheme.mono(
 //                 fontSize: 8,
 //                 color: AppTheme.textHi,
 //                 letterSpacing: 0.5,
@@ -2635,7 +3097,7 @@ class InnerStatusTile extends StatelessWidget {
 //         const SizedBox(height: 2),
 //         Text(
 //           status,
-//           style: GoogleFonts.barlowCondensed(
+//           style: AppTheme.display(
 //             fontSize: 16,
 //             fontWeight: FontWeight.w700,
 //             color: color,

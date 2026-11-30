@@ -149,7 +149,7 @@ class _ResumeTaskScreenState extends State<ResumeTaskScreen>
       children: [
         Text(
           'EMERGENCY RECOVERY',
-          style: GoogleFonts.jetBrainsMono(
+          style: AppTheme.body(
             fontSize: 9,
             color: AppTheme.textLo,
             letterSpacing: 2.5,
@@ -158,7 +158,7 @@ class _ResumeTaskScreenState extends State<ResumeTaskScreen>
         const SizedBox(height: 6),
         Text(
           'Resume Active\nOperation',
-          style: GoogleFonts.barlowCondensed(
+          style: AppTheme.display(
             fontSize: 32,
             fontWeight: FontWeight.w800,
             color: AppTheme.amber,
@@ -168,7 +168,7 @@ class _ResumeTaskScreenState extends State<ResumeTaskScreen>
         const SizedBox(height: 12),
         Text(
           'Use this to reconnect to a robot currently deployed on a wall if the primary tablet fails. The altimeter will automatically snap to the correct height.',
-          style: GoogleFonts.jetBrainsMono(
+          style: AppTheme.body(
             fontSize: 10,
             color: AppTheme.textMid,
             height: 1.5,
@@ -185,7 +185,7 @@ class _ResumeTaskScreenState extends State<ResumeTaskScreen>
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppTheme.amber.withOpacity(0.5)),
         ),
         child: Column(
@@ -570,7 +570,7 @@ class _ResumeTaskScreenState extends State<ResumeTaskScreen>
 //       children: [
 //         Text(
 //           'EMERGENCY RECOVERY',
-//           style: GoogleFonts.jetBrainsMono(
+//           style: AppTheme.mono(
 //             fontSize: 9,
 //             color: AppTheme.textLo,
 //             letterSpacing: 2.5,
@@ -579,7 +579,7 @@ class _ResumeTaskScreenState extends State<ResumeTaskScreen>
 //         const SizedBox(height: 6),
 //         Text(
 //           'Resume Active\nOperation',
-//           style: GoogleFonts.barlowCondensed(
+//           style: AppTheme.display(
 //             fontSize: 32,
 //             fontWeight: FontWeight.w800,
 //             color: AppTheme.amber,
@@ -589,7 +589,7 @@ class _ResumeTaskScreenState extends State<ResumeTaskScreen>
 //         const SizedBox(height: 12),
 //         Text(
 //           'Use this to reconnect to a robot currently deployed on a wall if the primary tablet fails. The altimeter will automatically snap to the correct height.',
-//           style: GoogleFonts.jetBrainsMono(
+//           style: AppTheme.mono(
 //             fontSize: 10,
 //             color: AppTheme.textMid,
 //             height: 1.5,
@@ -622,7 +622,7 @@ class _ResumeTaskScreenState extends State<ResumeTaskScreen>
 //               '${t.updatedAt.hour.toString().padLeft(2, '0')}:'
 //               '${t.updatedAt.minute.toString().padLeft(2, '0')}). '
 //               'Position auto-filled below.',
-//               style: GoogleFonts.jetBrainsMono(fontSize: 9, color: AppTheme.textMid),
+//               style: AppTheme.mono(fontSize: 9, color: AppTheme.textMid),
 //             ),
 //           ),
 //         ],
@@ -649,7 +649,7 @@ class _ResumeTaskScreenState extends State<ResumeTaskScreen>
 //               Expanded(
 //                 child: Text(
 //                   '${_matchedTasks.length} open sessions match this name — select one to resume',
-//                   style: GoogleFonts.jetBrainsMono(fontSize: 9, color: AppTheme.textMid),
+//                   style: AppTheme.mono(fontSize: 9, color: AppTheme.textMid),
 //                 ),
 //               ),
 //             ],
@@ -682,7 +682,7 @@ class _ResumeTaskScreenState extends State<ResumeTaskScreen>
 //                           children: [
 //                             Text(
 //                               'Device: ${t.deviceId}  ·  ${t.status}',
-//                               style: GoogleFonts.jetBrainsMono(
+//                               style: AppTheme.mono(
 //                                 fontSize: 10,
 //                                 color: AppTheme.textHi,
 //                                 fontWeight: FontWeight.w600,
@@ -691,7 +691,7 @@ class _ResumeTaskScreenState extends State<ResumeTaskScreen>
 //                             const SizedBox(height: 2),
 //                             Text(
 //                               'Face ${t.currentFace}, Strip ${t.currentStrip + 1} · Updated ${t.updatedAt}',
-//                               style: GoogleFonts.jetBrainsMono(fontSize: 9, color: AppTheme.textLo),
+//                               style: AppTheme.mono(fontSize: 9, color: AppTheme.textLo),
 //                             ),
 //                           ],
 //                         ),
